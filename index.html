@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liaison Console — Demo</title>
+<meta name="description" content="Demo of a special-projects liaison console: SLA triggers, approvals, cases, escalations, team nudges and workload, running on invented sample data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a dispatcher's console — calm, dense, every row actionable.
+   IDEA: an operations control room board: lanes of work, lights that turn amber then red.
+   PICTURE: the live queue itself, with priority lights and trigger chips.
+   COLOUR and TYPE: harbor navy #1E2B3C + teal #0F9D84, red/amber only for urgency; Montserrat heads, Open Sans body.
+   LAYOUT: sticky navy header with source pills and global filters, tab bar, one working panel per tab. */
+:root{color-scheme:light dark;
+--navy:#1E2B3C;--green:#0F9D84;--green-ink:light-dark(#0b7a66,#4fd1b8);
+--bg:light-dark(#f4f5f7,#12151c);--panel:light-dark(#ffffff,#1b202a);--panel2:light-dark(#f8f9fb,#222836);
+--ink:light-dark(#1d2330,#e8ebf1);--muted:light-dark(#5d6577,#9aa3b5);--line:light-dark(#e1e4ea,#2e3545);
+--p1:light-dark(#c62828,#ff6b6b);--p1bg:light-dark(#fde8e8,#3a1d20);--p2:light-dark(#b45f00,#ffb547);--p2bg:light-dark(#fff1dc,#3a2c17);
+--p3:light-dark(#3f6ab3,#8fb3ff);--p3bg:light-dark(#e8effb,#1d2740);--okbg:light-dark(#e3f5e8,#183324);
+--shadow:0 8px 28px rgba(16,24,40,.18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:150px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Open Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,system-ui,sans-serif;margin:0;line-height:1.15}
+h2{font-size:20px}h3{font-size:15px}
+a{color:inherit}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hd{position:sticky;top:0;z-index:40;background:var(--navy);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.hd-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(2vw,14px)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .mark{width:26px;height:26px;border-radius:7px;background:var(--green);display:grid;place-items:center;font:800 14px Montserrat}
+.brand h1{font-size:19px;font-weight:800;letter-spacing:.2px}
+.demo-badge{font:800 10.5px Montserrat;letter-spacing:.8px;background:#f5b841;color:#1E2B3C;border-radius:5px;padding:2px 6px}
+.demo-bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:light-dark(#fff7e3,#2f2814);border-bottom:1px solid light-dark(#f0dca6,#4a3f20);padding:7px max(2vw,14px);font-size:13px}
+.demo-bar b{font-family:Montserrat}
+.demo-bar button{border:1px solid light-dark(#e2c779,#6b5a2a);background:transparent;border-radius:7px;padding:3px 10px;font-weight:700;min-height:30px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#8a93a6}
+.pill[data-s=ok] i{background:#3ddc6f}.pill[data-s=load] i{background:#ffd166;animation:pulse 1s infinite}.pill[data-s=err] i{background:#ff6b6b}.pill[data-s=off] i{background:#8a93a6}
+@keyframes pulse{50%{opacity:.35}}
+.hd-right{margin-inline-start:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.hd select,.hd input{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:6px 8px;min-height:34px}
+.hd select option{color:#111}
+.hd .btn{background:var(--green);border:0;color:#fff;border-radius:8px;padding:7px 12px;font-weight:700;min-height:34px}
+.gf{display:flex;flex-wrap:wrap;gap:8px;padding:0 max(2vw,14px) 10px}
+.gf input[type=search]{min-width:220px;flex:1 1 220px}
+.tabs{display:flex;gap:2px;overflow-x:auto;background:#232a39;padding:0 max(2vw,14px);scrollbar-width:thin}
+.tabs a{flex:none;color:#cfd5e2;text-decoration:none;padding:10px 13px;font:600 13px Montserrat;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs a[aria-current=page]{color:#fff;border-bottom-color:var(--green)}
+.tabs a b{display:inline-block;min-width:18px;padding:0 5px;margin-inline-start:5px;border-radius:9px;background:rgba(255,255,255,.14);font-size:11px;text-align:center}
+.banner{margin:10px max(2vw,14px) 0;padding:10px 14px;border-radius:10px;background:var(--p2bg);border:1px solid color-mix(in srgb,var(--p2) 40%,transparent);display:none}
+.banner.show{display:block}
+</style>
+<header class="hd" id="hd">
+  <div class="hd-top">
+    <div class="brand"><div class="mark" aria-hidden="true">SP</div><h1>Liaison Console</h1><span class="demo-badge" data-tip="Everything here is invented sample data. Nothing is sent anywhere.">DEMO</span></div>
+    <div class="pills" id="pills" aria-label="Data sources">
+      <button class="pill" data-src="projects" data-s="off" data-tip="Open special projects and assembly-template status (demo: simulated warehouse database)"><i></i>Projects DB</button>
+      <button class="pill" data-src="salesforce" data-s="off" data-tip="Open cases owned by the Special Projects team (demo: simulated CRM)"><i></i>CRM</button>
+      <button class="pill" data-src="asana" data-s="off" data-tip="Special Projects Notifications task project, last 14 days (demo: simulated)"><i></i>Tasks</button>
+      <button class="pill" data-src="slack" data-s="off" data-tip="Used only when you send or draft a message (demo: messages go to a local outbox)"><i></i>Chat</button>
+      <button class="pill" data-src="storage" data-s="off" data-tip="Setup, assignments, links, nudge history and the action log (demo: saved in this browser only)"><i></i>Storage</button>
+    </div>
+    <div class="hd-right">
+      <span id="updated" class="muted" style="color:#b8c0d0" data-tip="When the data last finished loading">Not loaded yet</span>
+      <label data-tip="Reloads data on a timer. Pauses while a dialog is open, rows are selected or you are typing.">Auto-refresh
+        <select id="auto" aria-label="Auto-refresh"><option value="0">Off</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
+      <button class="btn" id="refresh" data-tip="Reload every source now">Refresh</button>
+    </div>
+  </div>
+  <div class="gf" role="search">
+    <select id="fLiaison" aria-label="Liaison" data-tip="Show only work owned by this liaison"><option value="">All liaisons</option></select>
+    <select id="fWh" aria-label="Warehouse" data-tip="Show only this warehouse"><option value="">All warehouses</option></select>
+    <select id="fSrc" aria-label="Source" data-tip="Merchant App projects, or legacy projects tracked only in Asana"><option value="">All sources</option><option>Merchant App</option><option>Asana</option></select>
+    <input id="fQ" type="search" placeholder="Search account, SP number, case, name…" aria-label="Search" data-tip="Matches account, SP number or name, case number and subject">
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <a href="#summary" data-tip="Headline numbers, coverage gaps, scorecard">Summary</a>
+    <a href="#queue" data-tip="Every open SP with its triggers and next step">SP Queue<b id="nQueue">0</b></a>
+    <a href="#approvals" data-tip="QC, review and template notifications from Asana">Approvals<b id="nAppr">0</b></a>
+    <a href="#asana" data-tip="Legacy projects tracked in Asana, and duplicates">Asana tracker<b id="nAsana">0</b></a>
+    <a href="#escalations" data-tip="Late work grouped by the playbook step it has reached">Escalations<b id="nEsc">0</b></a>
+    <a href="#cases" data-tip="Open Salesforce cases owned by the team">Cases<b id="nCases">0</b></a>
+    <a href="#nudges" data-tip="One Slack DM per liaison with everything they need to act on">Team nudges</a>
+    <a href="#workload" data-tip="Load per liaison and where to rebalance">Workload</a>
+    <a href="#log" data-tip="Every action taken from this console">Log</a>
+    <a href="#setup" data-tip="Roster, IDs, warehouse coverage and account overrides">Setup</a>
+  </nav>
+</header>
+<div class="demo-bar" role="note"><b>Demo mode</b><span>Sample accounts, people and warehouses are invented. Actions update this browser only — nothing is sent.</span><button id="demoOutbox" data-tip="See the Slack messages the demo would have sent">Outbox <span id="obN">0</span></button><button id="demoReset" data-tip="Clear your demo edits and start over">Reset demo</button></div>
+<div class="banner" id="banner" role="status"></div>
+
+<style>
+main{padding:14px max(2vw,14px) 60px;max-width:1600px;margin:0 auto}
+section.view{display:none}section.view.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.grid{display:grid;gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;text-align:start}
+.kpi .v{font:800 clamp(26px,3vw,34px)/1.1 Montserrat;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12.5px;color:var(--muted)}
+.kpi.p1 .v{color:var(--p1)}.kpi.p2 .v{color:var(--p2)}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px}
+@media(max-width:980px){.two{grid-template-columns:minmax(0,1fr)}}
+.sect-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;margin:18px 0 8px}
+.gaps{display:flex;flex-wrap:wrap;gap:8px}
+.gap{border-radius:10px;padding:8px 12px;background:var(--p2bg);border:1px solid color-mix(in srgb,var(--p2) 35%,transparent);font-size:13px;cursor:pointer}
+.gap b{font:800 16px Montserrat;margin-inline-end:6px}
+.bars .row{display:grid;grid-template-columns:minmax(120px,38%) 1fr 40px;gap:8px;align-items:center;padding:3px 0;cursor:pointer}
+.bars .track{height:14px;background:var(--panel2);border-radius:4px;overflow:hidden}
+.bars .fill{height:100%;border-radius:4px}
+.bars .n{text-align:end;font-variant-numeric:tabular-nums;font-weight:700}
+</style>
+<main>
+
+<section class="view" id="v-summary" aria-labelledby="h-summary">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-summary">Today's board</h2><span class="muted small" id="sumNote"></span></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="sect-h"><h3>Coverage gaps</h3><span class="muted small">Work with nobody able to act on it</span></div>
+  <div class="gaps" id="gaps"></div>
+  <div class="two" style="margin-top:14px">
+    <div class="card"><div class="sect-h" style="margin-top:0"><h3>By liaison</h3><span class="muted small">Click a name to filter the console</span></div><div class="scroll"><table class="t" id="score"></table></div></div>
+    <div class="card"><div class="sect-h" style="margin-top:0"><h3>What's firing</h3><span class="muted small">Open SPs per trigger — click to open the queue</span></div><div class="bars" id="firing"></div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><div class="sect-h" style="margin-top:0"><h3>By warehouse</h3></div><div class="scroll"><table class="t" id="byWh"></table></div></div>
+</section>
+
+<style>
+.scroll{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{text-align:start;font:700 12px Montserrat;color:var(--muted);padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--panel)}
+.t td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.t tr:hover td{background:var(--panel2)}
+.t td.r,.t th.r{text-align:end;font-variant-numeric:tabular-nums}
+.t tr.sel td{background:color-mix(in srgb,var(--green) 9%,transparent)}
+.pri{display:inline-block;min-width:28px;text-align:center;font:800 11px Montserrat;border-radius:6px;padding:2px 5px}
+.pri.P1{background:var(--p1bg);color:var(--p1)}.pri.P2{background:var(--p2bg);color:var(--p2)}.pri.P3{background:var(--p3bg);color:var(--p3)}.pri.P0{background:var(--panel2);color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 10px;font-size:12px;white-space:nowrap;min-height:28px}
+.chip[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chip b{font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.trg{display:block;font-size:12px;margin-bottom:3px}
+.trg .tl{font-weight:700}.trg.P1 .tl{color:var(--p1)}.trg.P2 .tl{color:var(--p2)}.trg.P3 .tl{color:var(--p3)}
+.trg .ns{color:var(--muted)}
+.tag{display:inline-block;font-size:10.5px;border-radius:5px;padding:0 5px;margin-inline-start:4px;border:1px solid var(--line);color:var(--muted);vertical-align:1px}
+.tag.v{border-color:color-mix(in srgb,var(--green) 50%,transparent);color:var(--green-ink)}
+.lk{display:inline-flex;gap:4px;flex-wrap:wrap}
+.lk a,.lk span{font-size:11.5px;font-weight:700;text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:2px 7px;background:var(--panel2)}
+.lk span{opacity:.45}
+.ib{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-width:36px;min-height:32px;font-weight:800}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.filters select,.filters input{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 8px;min-height:34px;font-size:13px}
+.bulk{position:sticky;top:150px;z-index:20;display:none;gap:8px;align-items:center;flex-wrap:wrap;background:var(--navy);color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:8px}
+.bulk.show{display:flex}
+.bulk button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:5px 10px;font-weight:700}
+.empty{padding:26px;text-align:center;color:var(--muted)}
+.acct{font-weight:700}
+.nm{font-weight:600;overflow-wrap:anywhere}
+</style>
+<section class="view" id="v-queue" aria-labelledby="h-queue">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-queue">SP Queue</h2><span class="muted small" id="qCount"></span></div>
+  <div class="filters" id="qFilters">
+    <select id="qPri" aria-label="Priority" data-tip="P1: past SLA or 3+ business days over a liaison step. P2: over a liaison step. P3: watch."><option value="">Any priority</option><option>P1</option><option>P2</option><option>P3</option><option value="P0">No trigger</option></select>
+    <select id="qStatus" aria-label="Status" data-tip="Project status in the Merchant App (or Asana for legacy)"><option value="">Any status</option></select>
+    <select id="qType" aria-label="Type" data-tip="Special project type"><option value="">Any type</option></select>
+    <select id="qOwner" aria-label="Owner source" data-tip="How the liaison was decided"><option value="">Any owner source</option><option value="assigned">Assigned here</option><option value="account">Account override</option><option value="routing">Asana routing</option><option value="warehouse">Warehouse coverage</option><option value="none">No liaison</option></select>
+    <select id="qCase" aria-label="Has case" data-tip="Linked to an open Salesforce case"><option value="">Case: any</option><option value="y">Has case</option><option value="n">No case</option></select>
+    <select id="qAsana" aria-label="Has Asana" data-tip="Has an Asana task"><option value="">Asana: any</option><option value="y">Has Asana</option><option value="n">No Asana</option></select>
+    <select id="qAge" aria-label="Age" data-tip="Calendar days since the SP was created"><option value="">Any age</option><option value="7">Over 7 days</option><option value="14">Over 14 days</option><option value="30">Over 30 days</option></select>
+    <select id="qLate" aria-label="Days past SLA" data-tip="Business days past the SLA date"><option value="">Any SLA</option><option value="0">Past SLA</option><option value="3">3+ BD past</option><option value="7">7+ BD past</option></select>
+    <select id="qSort" aria-label="Sort" data-tip="Order of the queue"><option value="pri">Sort: priority</option><option value="sla">Sort: SLA date</option><option value="age">Sort: oldest</option><option value="acct">Sort: account</option></select>
+  </div>
+  <div class="chips" id="qChips" aria-label="Trigger filter"></div>
+  <div class="bulk" id="bulk"><b id="bulkN">0 selected</b>
+    <button data-bulk="assign" data-tip="Give the selected items to one liaison">Assign</button>
+    <button data-bulk="nudge" data-tip="Remind the owners (Asana comment or Slack DM)">Nudge</button>
+    <button data-bulk="escalate" data-tip="Send to the next playbook role">Escalate</button>
+    <button data-bulk="resolve" data-tip="Comment and complete the Asana tasks / resolve the cases">Resolve</button>
+    <button data-bulk="clear" data-tip="Clear the selection">Clear</button></div>
+  <div class="card" style="padding:0"><div class="scroll"><table class="t" id="qTable"></table></div></div>
+</section>
+
+<section class="view" id="v-approvals" aria-labelledby="h-appr">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-appr">Approvals</h2><span class="muted small">Task project “Special Projects Notifications”, last 14 days. QC over 4 business hours is P2, over 1 business day or on a past-due SP is P1; reviews and templates over 1 business day are P2.</span></div>
+  <div class="chips" id="aChips"></div>
+  <div class="card" style="padding:0"><div class="scroll"><table class="t" id="aTable"></table></div></div>
+</section>
+
+<section class="view" id="v-asana" aria-labelledby="h-asana">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-asana">Asana tracker</h2><span class="muted small">Legacy SPs that exist only in Asana (last 120 days), and records that look duplicated between Asana and the Merchant App. Legacy SPs never rank above P2.</span></div>
+  <div class="card" style="padding:0"><div class="scroll"><table class="t" id="asTable"></table></div></div>
+</section>
+
+<section class="view" id="v-escalations" aria-labelledby="h-esc">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-esc">Escalations</h2><span class="muted small">Playbook: Liaison → Liaison Manager → Warehouse manager → GM. Step comes from business days late or over, raised by earlier escalations on the same item.</span></div>
+  <div id="escGroups" class="grid"></div>
+</section>
+
+<section class="view" id="v-cases" aria-labelledby="h-cases">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-cases">Cases</h2><span class="muted small">Out of policy: New/Open over 4 business hours, or Team Action Required 7+ days with no liaison activity. Business hours are 9–5 ET, Mon–Fri.</span></div>
+  <div class="chips" id="cChips"></div>
+  <div class="card" style="padding:0"><div class="scroll"><table class="t" id="cTable"></table></div></div>
+</section>
+
+<style>
+.nz{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:12px}
+@media(max-width:900px){.nz{grid-template-columns:minmax(0,1fr)}}
+.nz-list button{display:flex;width:100%;justify-content:space-between;gap:8px;text-align:start;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 12px;margin-bottom:6px;min-height:44px}
+.nz-list button[aria-current=true]{border-color:var(--green);box-shadow:0 0 0 2px color-mix(in srgb,var(--green) 25%,transparent)}
+.toggles{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0}
+.toggles label{display:flex;gap:6px;align-items:center;font-size:13px}
+.slack{background:light-dark(#fff,#1a1d21);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:14px/1.5 "Open Sans",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;max-height:560px;overflow:auto}
+.slack .who{font-weight:800;margin-bottom:4px}
+.part{font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 4px}
+textarea,.in{width:100%;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;font-size:16px}
+.btnp{background:var(--green);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700;min-height:40px}
+.btns{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-weight:700;min-height:40px}
+.btnp.arm,.btns.arm{background:var(--p1);color:#fff;border-color:var(--p1)}
+.row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+</style>
+<section class="view" id="v-nudges" aria-labelledby="h-nz">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-nz">Team nudges</h2><span class="muted small">One Slack DM per liaison. Sections: past SLA, liaison triggers, QC approvals, review requests, cases past policy, ready to close.</span></div>
+  <div class="toggles" id="nzToggles">
+    <label data-tip="Include SPs due today or tomorrow"><input type="checkbox" data-t="due" checked> Due soon</label>
+    <label data-tip="Add the next step under each item"><input type="checkbox" data-t="next" checked> Next step</label>
+    <label data-tip="Add App / Asana / case links"><input type="checkbox" data-t="links" checked> Links</label>
+    <label data-tip="Include legacy Asana-only SPs"><input type="checkbox" data-t="legacy"> Legacy</label>
+    <label data-tip="Include notifications that can simply be closed"><input type="checkbox" data-t="close" checked> Close-outs</label>
+  </div>
+  <label class="small muted" for="nzOpen">Opening line ({first} and {date} are filled in)</label>
+  <input class="in" id="nzOpen" value="Hi {first}, here's your SP rundown for {date}:">
+  <div class="nz" style="margin-top:12px">
+    <div><div class="nz-list" id="nzList"></div>
+      <div class="row-actions"><button class="btns" id="nzDraftAll" data-tip="Save every DM as a Slack draft">Draft all</button><button class="btnp" id="nzSendAll" data-tip="Send every DM (asks you to confirm)">Send all…</button></div></div>
+    <div class="card"><div id="nzPreview"></div></div>
+  </div>
+</section>
+
+<section class="view" id="v-workload" aria-labelledby="h-wl">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-wl">Workload</h2><span class="muted small">Score = accounts + active SPs + 0.5 per flag + 0.5 per open case. Over 120% of the team average: rebalance. Under 80%: has room.</span></div>
+  <div class="card" style="padding:0"><div class="scroll"><table class="t" id="wlTable"></table></div></div>
+  <div class="sect-h"><h3>Recommended assignments for unowned work</h3><span class="muted small">Lowest-loaded active liaison, preferring the warehouse's own coverage</span></div>
+  <div class="card" style="padding:0"><div class="scroll"><table class="t" id="recTable"></table></div></div>
+</section>
+
+<section class="view" id="v-log" aria-labelledby="h-log">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-log">Action log</h2><span class="muted small">Every assign, nudge, escalation, resolve and link made here (demo: stored in this browser).</span></div>
+  <div class="card" style="padding:0"><div class="scroll"><table class="t" id="logTable"></table></div></div>
+</section>
+
+<style>
+.setup h3{margin:14px 0 6px}
+.setup td input,.setup td select{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 6px;min-height:32px;width:100%;font-size:13px}
+.setup .note{font-size:12.5px;padding:8px 12px;border-radius:8px;background:var(--p3bg);margin-bottom:8px}
+</style>
+<section class="view setup" id="v-setup" aria-labelledby="h-setup">
+  <div class="sect-h" style="margin-top:4px"><h2 id="h-setup">Setup</h2><span class="muted small" id="setupSaved"></span></div>
+  <div class="note">Defaults come from the CONFIG block at the top of this page's script. Edits saved here override those defaults (in the demo, for this browser only). In the demo, coverage marked “starting guess” stands for coverage inferred from recent activity, which a lead would confirm.</div>
+  <h3>Liaisons</h3><div class="card" style="padding:0"><div class="scroll"><table class="t" id="suL"></table></div></div>
+  <div class="row-actions"><input class="in" id="suNewName" placeholder="Add a person by full name" style="max-width:280px;font-size:14px"><button class="btns" id="suAdd">Add person</button></div>
+  <h3>Warehouse coverage</h3><div class="card" style="padding:0"><div class="scroll"><table class="t" id="suW"></table></div></div>
+  <h3>Escalation roles</h3><div class="card" style="padding:0"><div class="scroll"><table class="t" id="suR"></table></div></div>
+  <h3>Account overrides</h3><div class="card" style="padding:0"><div class="scroll"><table class="t" id="suA"></table></div></div>
+  <div class="row-actions"><button class="btnp" id="suSave" data-tip="Save these settings for everyone">Save setup</button><button class="btns" id="suReset" data-tip="Discard unsaved edits">Discard edits</button></div>
+</section>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;z-index:80;background:rgba(10,14,22,.55);display:none;align-items:flex-start;justify-content:center;padding:6vh 14px;overflow:auto}
+.modal.show{display:flex}
+.dlg{background:var(--panel);color:var(--ink);border-radius:14px;box-shadow:var(--shadow);width:min(640px,100%);padding:18px}
+.dlg h3{font-size:17px;margin-bottom:8px}
+.dlg label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+.dlg .ck{display:flex;gap:8px;align-items:flex-start;font-weight:400}
+.dlg .ck input{margin-top:4px}
+.dlg ul{margin:6px 0;padding-inline-start:18px;max-height:180px;overflow:auto;font-size:13px}
+.res{font-size:13px;margin-top:10px}
+.res .ok{color:var(--green-ink)}.res .bad{color:var(--p1)}
+#tip{position:fixed;z-index:100;max-width:300px;background:#11151f;color:#fff;font-size:12px;line-height:1.4;padding:6px 9px;border-radius:7px;pointer-events:none;display:none;box-shadow:var(--shadow)}
+#pv{position:fixed;z-index:90;width:min(380px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:10px 12px;font-size:12.5px;display:none}
+.menu{position:fixed;z-index:85;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:4px;display:none;min-width:190px}
+.menu button{display:block;width:100%;text-align:start;border:0;background:none;padding:9px 12px;border-radius:7px;min-height:38px}
+.menu button:hover,.menu button:focus{background:var(--panel2)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:95;background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;box-shadow:var(--shadow);display:none;max-width:90vw}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="dlg" id="dlg"></div></div>
+<div class="menu" id="menu" role="menu"></div>
+<div id="tip" role="tooltip"></div>
+<div id="pv"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ==================================================================
+   DEMO LAYER — stands in for live connectors and shared storage.
+   Everything here is invented sample data, generated relative to
+   today's date so the board always looks current. Writes (assign,
+   comment, resolve, Slack) change this in-browser dataset only.
+   ================================================================== */
+(() => {
+const LSK = 'lc.demo.patches.v1', LSDB = 'lc.demo.db.v1';
+const ls = { get(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }, del(k){ try{ localStorage.removeItem(k); }catch(e){} } };
+
+/* ---------- seeded random, relative dates ---------- */
+let seed = 20261215; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const pick = a => a[Math.floor(rnd() * a.length)];
+const NOW = new Date();
+const etHourToUtc = h => h + 5; // close enough for a demo (ET ≈ UTC−5)
+function bdAgo(n, hourET = 10){ // n business days before today at hourET
+  const d = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate(), etHourToUtc(hourET), Math.floor(rnd()*50)));
+  let k = n; while(k > 0){ d.setUTCDate(d.getUTCDate() - 1); const w = d.getUTCDay(); if(w !== 0 && w !== 6) k--; }
+  while([0,6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString();
+}
+const hoursAgo = h => new Date(NOW - h * 3600e3).toISOString();
+const daysAgo = n => new Date(NOW - n * 864e5).toISOString();
+function bdFromToday(n){ // business-day offset, date only
+  const d = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate(), 12));
+  const step = n >= 0 ? 1 : -1; let k = Math.abs(n);
+  while([0,6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
+  while(k > 0){ d.setUTCDate(d.getUTCDate() + step); const w = d.getUTCDay(); if(w !== 0 && w !== 6) k--; }
+  return d.toISOString().slice(0, 10);
+}
+const uuid = i => `5f0c${String(i).padStart(4,'0')}-de30-4a1e-9b7c-${String(100000000000 + i * 7919).slice(-12)}`;
+
+/* ---------- reference data (all fictional) ---------- */
+const ACCOUNTS = ['Juniper & Pine Candle Co.','Northbeam Coffee Roasters','Little Otter Kids','Peakform Nutrition','Saltwater Swim Co.','Brightside Pet Supply','Fern & Folly Skincare','Copperline Cookware','Wildroot Teas','Atlas Trail Gear','Moonlit Sleepwear','Tidepool Toys','Hearthstone Home','Velo Sport Bottles',"Mabel's Bakeshop Supply",'Honeycomb Baby'];
+const SITES = ['Phoenix','Phoenix 2','Columbus','Columbus 2','Atlanta','Salt Lake City','Charlotte'];
+const SITE_ID = {'Phoenix':'PHX1','Phoenix 2':'PHX2','Columbus':'CMH1','Columbus 2':'CMH2','Atlanta':'ATL1','Salt Lake City':'SLC1','Charlotte':'CLT1','Partner 3PL (external)':'EXT1'};
+const JOBS = [
+  ['Kitting','HOLIDAY-3PK','Assemble 3-pack holiday gift boxes with tissue and thank-you card'],
+  ['Kitting','STARTER-KIT','Build starter kits: 1 bottle + 1 shaker + 1 sample pouch'],
+  ['Kitting','SUB-BOX-JAN','Pack January subscription boxes (4 SKUs per box)'],
+  ['Relabeling','RELABEL-UPC','Cover old UPC with new barcode label on 1,200 units'],
+  ['Relabeling','EXP-STICKER','Apply best-by date stickers to retail cartons'],
+  ['Relabeling','FNSKU-PREP','Apply marketplace FNSKU labels before outbound transfer'],
+  ['Disassembly','UNBUNDLE-2PK','Break 2-pack bundles back into single units for inventory'],
+  ['Disassembly','KIT-TEARDOWN','Tear down unsold holiday kits and return components to stock'],
+  ['Inspection','QC-INBOUND','Inspect inbound shipment for crushed cartons and leaks'],
+  ['Inspection','DAMAGE-SORT','Sort returned units into sellable / damaged / dispose'],
+  ['Inserts','PROMO-CARD','Insert 15%-off promo card into every outbound order'],
+  ['Inserts','SAMPLE-INSERT','Add a free sample sachet to orders over $50'],
+  ['Repackaging','POLYBAG','Poly-bag and suffocation-warning label loose apparel'],
+  ['Repackaging','SHRINK-2PK','Shrink-wrap pairs into retail 2-packs'],
+  ['Other','PHOTO-SET','Pull one of each SKU for a product photo shoot'],
+  ['Other','RETAIL-PREP','Palletize and label cases for a retail store delivery'],
+];
+const LIAISON_SF = {'Maya Okafor':'005DM0000000001','Liam Chen':'005DM0000000002','Priya Nair':'005DM0000000003','Jordan Blake':'005DM0000000004','Sofia Marquez':'005DM0000000005','Ethan Brooks':'005DM0000000006','Hannah Weiss':'005DM0000000007','Marcus Allen':'005DM0000000008'};
+const LIAISON_TASK = {'Maya Okafor':'9001','Liam Chen':'9002','Priya Nair':'9003','Jordan Blake':'9004','Sofia Marquez':'9005','Ethan Brooks':'9006','Marcus Allen':'9008'};
+const SITE_OWNER = {'Phoenix':'Maya Okafor','Phoenix 2':'Liam Chen','Columbus':'Priya Nair','Columbus 2':'Priya Nair','Atlanta':'Sofia Marquez','Salt Lake City':'Liam Chen','Charlotte':'Ethan Brooks'};
+const MERCHANT_NAMES = ['Ava Thompson','Noah Patel','Grace Kim','Leo Martinez','Chloe Dubois','Owen Fischer','Zoe Hart','Isaac Moreno'];
+
+/* ---------- generate special projects ---------- */
+const SP = [], CLOSED = new Map();
+let n = 0;
+function mk(o){
+  n++; const [type, code, desc] = o.job || pick(JOBS); const acct = o.account || pick(ACCOUNTS); const site = o.site || pick(SITES);
+  const id = uuid(n); const src = o.source || 'Merchant App';
+  const created = o.created || bdAgo(o.ageBD ?? 6);
+  const r = {
+    SPECIAL_PROJECT_ID: id, SPECIAL_PROJECT_NUMBER: `${code}-${1000 + n}`, SPECIAL_PROJECT_DESCRIPTION: desc,
+    SOURCE: src, WAREHOUSE_NAME: site, WAREHOUSE_IDENTIFIER: SITE_ID[site] || '', COMPLETION_ACTION: o.disp ?? (type === 'Disassembly' ? 'returned-to-inventory' : 'shipped'),
+    CREATED_AT: created, CREATED_BY_NAME: o.merchant ? pick(MERCHANT_NAMES) : (SITE_OWNER[site] || 'System User'), IS_CREATED_BY_MERCHANT: !!o.merchant,
+    SLA_DATE: o.sla === null ? null : bdFromToday(o.sla ?? 5), ORIGINAL_SLA_DATE: o.origSla != null ? bdFromToday(o.origSla) : null, SLA_CHANGE_COUNT: o.slaChanges || 0,
+    SUBMITTED_AT: o.submitted || null, REVIEWED_AT: o.reviewed || null, ORDER_SUBMITTED_AT: o.orderSubmitted || null,
+    PICKING_STARTED_AT: o.picking || null, WORK_STARTED_AT: o.work || null, RECEIVING_STARTED_AT: o.receiving || null, COMPLETION_DATE: o.completion || null,
+    ASANA_LINK: o.asana ? `https://tasks.example.com/0/sp-tracker/${7700000 + n}` : null,
+    APP_LINK: src === 'Merchant App' ? `https://app.example.com/special-projects/detail/${id}` : null,
+    ACCOUNT_NAME: acct, SPECIAL_PROJECT_STATUS: o.status, SPECIAL_PROJECT_TYPE: type,
+  };
+  if(o.asanaDupOf) r.ASANA_LINK = o.asanaDupOf.ASANA_LINK;
+  SP.push(r); return r;
+}
+// --- hand-built scenarios so every trigger shows up ---
+const pastSla = mk({status:'SP In Progress', site:'Phoenix', account:'Juniper & Pine Candle Co.', job:JOBS[0], ageBD:14, sla:-3, origSla:-6, slaChanges:2, submitted:bdAgo(13), reviewed:bdAgo(12), orderSubmitted:bdAgo(11), picking:bdAgo(9), work:bdAgo(8), asana:true});
+mk({status:'Pick In Progress', site:'Atlanta', account:'Copperline Cookware', job:JOBS[13], ageBD:9, sla:-1, submitted:bdAgo(9), reviewed:bdAgo(8), orderSubmitted:bdAgo(6), picking:bdAgo(2)});
+mk({status:'SP In Progress', site:'Columbus', account:'Peakform Nutrition', job:JOBS[1], ageBD:20, sla:-8, origSla:-12, slaChanges:3, submitted:bdAgo(19), reviewed:bdAgo(18), orderSubmitted:bdAgo(17), work:bdAgo(10), asana:true});
+const reviewSp = mk({status:'pending-review', site:'Phoenix', account:'Northbeam Coffee Roasters', job:JOBS[10], ageBD:4, sla:3, merchant:true, submitted:bdAgo(3)});
+mk({status:'pending-review', site:'Columbus 2', account:'Little Otter Kids', job:JOBS[12], ageBD:2, sla:6, merchant:true, submitted:bdAgo(2)});
+mk({status:'pending-review', site:'Salt Lake City', account:'Velo Sport Bottles', job:JOBS[5], ageBD:1, sla:8, merchant:true, submitted:hoursAgo(5)});
+mk({status:'await-order-submission', site:'Atlanta', account:'Brightside Pet Supply', job:JOBS[6], ageBD:5, sla:4, merchant:true, submitted:bdAgo(5), reviewed:bdAgo(3)});
+mk({status:'await-order-submission', site:'Phoenix 2', account:'Wildroot Teas', job:JOBS[4], ageBD:3, sla:5, merchant:true, submitted:bdAgo(3), reviewed:bdAgo(2)});
+mk({status:'unable-to-submit', site:'Columbus', account:'Fern & Folly Skincare', job:JOBS[2], ageBD:6, sla:2, merchant:true, submitted:bdAgo(6), reviewed:bdAgo(4)});
+mk({status:'unable-to-submit', site:'Charlotte', account:'Tidepool Toys', job:JOBS[11], ageBD:2, sla:7, merchant:true, submitted:bdAgo(2), reviewed:bdAgo(1)});
+mk({status:'sent-back-to-merchant', site:'Salt Lake City', account:'Moonlit Sleepwear', job:JOBS[12], ageBD:8, sla:6, merchant:true, submitted:bdAgo(8), reviewed:bdAgo(6)});
+mk({status:'Project Not Started', site:'Phoenix', account:'Atlas Trail Gear', job:JOBS[15], ageBD:5, sla:9, merchant:false});            // team-side draft >3 BD (inferred)
+mk({status:'Project Not Started', site:'Columbus 2', account:'Honeycomb Baby', job:JOBS[3], created:daysAgo(19), sla:10, merchant:true});   // merchant draft >14 d
+const cnb = mk({status:'Completed, not billed', site:'Atlanta', account:'Hearthstone Home', job:JOBS[7], ageBD:16, sla:-6, submitted:bdAgo(16), reviewed:bdAgo(15), orderSubmitted:bdAgo(14), work:bdAgo(12), completion:bdAgo(8), disp:'returned-to-inventory'}); // CNB >5 BD + disposition not met
+mk({status:'SP In Progress', site:'Phoenix 2', account:'Saltwater Swim Co.', job:JOBS[7], ageBD:7, sla:3, submitted:bdAgo(7), reviewed:bdAgo(6), orderSubmitted:bdAgo(5), work:bdAgo(4), receiving:bdAgo(4), disp:'returned-to-inventory'}); // disposition done, still open
+mk({status:'Ready To Start!', site:'Columbus', account:"Mabel's Bakeshop Supply", job:JOBS[0], ageBD:3, sla:0, submitted:bdAgo(3), reviewed:bdAgo(3), orderSubmitted:bdAgo(2)});  // due today
+mk({status:'SP In Progress', site:'Salt Lake City', account:'Wildroot Teas', job:JOBS[14], ageBD:4, sla:1, submitted:bdAgo(4), reviewed:bdAgo(4), orderSubmitted:bdAgo(3), work:bdAgo(1)}); // due tomorrow
+mk({status:'SP In Progress', site:'Charlotte', account:'Copperline Cookware', job:JOBS[9], ageBD:6, sla:4, submitted:bdAgo(6), reviewed:bdAgo(5), orderSubmitted:bdAgo(5), work:bdAgo(3)}); // Charlotte: coverage gap
+// legacy Asana-only projects + duplicates
+const leg1 = mk({source:'Asana', status:'Awaiting Liaison', site:'Columbus', account:'Peakform Nutrition', job:JOBS[1], ageBD:25, sla:-10, asana:true});
+mk({source:'Asana', status:'Awaiting Merchant', site:'Phoenix', account:'Atlas Trail Gear', job:JOBS[8], ageBD:12, sla:2, asana:true});
+mk({source:'Asana', status:'Needs to Be Picked', site:'Atlanta', account:'Brightside Pet Supply', job:JOBS[15], ageBD:9, sla:-2, asana:true, asanaDupOf:null});
+const dupA = mk({source:'Asana', status:'On Hold', site:'Phoenix 2', account:'Saltwater Swim Co.', job:JOBS[14], ageBD:15, sla:3, asana:true});
+mk({source:'Asana', status:'On Hold', site:'Phoenix 2', account:'Saltwater Swim Co.', job:JOBS[14], ageBD:15, sla:3, asana:true, asanaDupOf:dupA}); // same Asana task twice
+const appTwin = mk({status:'SP In Progress', site:'Columbus', account:'Peakform Nutrition', job:JOBS[1], ageBD:10, sla:2, submitted:bdAgo(10), reviewed:bdAgo(9), orderSubmitted:bdAgo(8), work:bdAgo(5)});
+appTwin.SPECIAL_PROJECT_NUMBER = leg1.SPECIAL_PROJECT_NUMBER; // possible Asana/app duplicate
+// excluded rows (filtered out by the page, like real out-of-scope sites)
+mk({status:'SP In Progress', site:'Partner 3PL (external)', account:'Velo Sport Bottles', ageBD:3, sla:4});
+// --- steady background work ---
+const QUIET = ['Ready To Start!','SP In Progress','Pick In Progress','Project Not Started','SP In Progress','Ready To Start!'];
+for(let i = 0; i < 46; i++){
+  const st = pick(QUIET), age = 1 + Math.floor(rnd() * 11), sla = 2 + Math.floor(rnd() * 9);
+  const sub = bdAgo(age), rev = bdAgo(Math.max(0, age - 1)), ord = bdAgo(Math.max(0, age - 1));
+  mk({status:st, ageBD:age, sla, merchant: rnd() < 0.7, submitted: st === 'Project Not Started' ? null : sub, reviewed: st === 'Project Not Started' ? null : rev, orderSubmitted: ['Ready To Start!','SP In Progress','Pick In Progress'].includes(st) ? ord : (st === 'Project Not Started' ? ord : null), work: st === 'SP In Progress' ? bdAgo(Math.max(0, age - 2)) : null, picking: st === 'Pick In Progress' ? bdAgo(0) : null, asana: rnd() < 0.25});
+}
+// closed projects referenced by notifications
+const closedDone = uuid(901), closedCancel = uuid(902), movedOn = SP.find(s => s.SPECIAL_PROJECT_STATUS === 'SP In Progress' && s.SOURCE === 'Merchant App' && s !== pastSla);
+CLOSED.set(closedDone, 'Complete'); CLOSED.set(closedCancel, 'Cancelled');
+
+/* ---------- notifications (task tool) ---------- */
+const TASKS = []; let tg = 0;
+function task({account, sp, kind, qc, created, assignee, completed, completedAt, url, spName}){
+  tg++; const name = kind === 'template' ? `${account} - Assembly Template '${spName}' was submitted for review`
+    : kind === 'qc' ? `${account} - Special Project '${spName}' quality control '${qc}' is awaiting approval`
+    : `${account} - Special Project '${spName}' was submitted for review`;
+  const link = url || (kind === 'template' ? `https://app.example.com/special-projects/assembly-templates/${uuid(500 + tg)}` : `https://app.example.com/special-projects/detail/${sp}`);
+  const who = kind === 'template' ? 'A merchant user' : pick(MERCHANT_NAMES);
+  TASKS.push({gid: String(880000 + tg), name, notes: `${who} ${kind === 'qc' ? 'requested quality control approval' : 'submitted the special project for review'}.\n\nAccount: ${account}\nSpecial Project: ${spName}\nURL: ${link}\n`,
+    assignee: assignee ? {gid: LIAISON_TASK[assignee], name: assignee} : null, completed: !!completed, completed_at: completedAt || null, created_at: created,
+    permalink_url: `https://tasks.example.com/0/sp-notifications/${880000 + tg}`});
+}
+const A = s => s.ACCOUNT_NAME, N = s => s.SPECIAL_PROJECT_NUMBER, U = s => s.SPECIAL_PROJECT_ID;
+task({account:A(pastSla), sp:U(pastSla), spName:N(pastSla), kind:'qc', qc:'Kit photo', created:bdAgo(2, 11), assignee:'Maya Okafor'});            // QC >1 BD → P1
+task({account:A(reviewSp), sp:U(reviewSp), spName:N(reviewSp), kind:'qc', qc:'First article', created:hoursAgo(6), assignee:'Maya Okafor'});     // QC ~6h
+task({account:'Atlas Trail Gear', sp:U(SP[11]), spName:N(SP[11]), kind:'qc', qc:'Label placement', created:hoursAgo(1), assignee:'Maya Okafor'}); // fresh QC
+task({account:A(reviewSp), sp:U(reviewSp), spName:N(reviewSp), kind:'review', created:bdAgo(3, 9), assignee:'Maya Okafor'});                       // review >1 BD
+task({account:A(reviewSp), sp:U(reviewSp), spName:N(reviewSp), kind:'review', created:bdAgo(3, 9), assignee:'Maya Okafor'});                       // duplicate sibling
+task({account:A(SP[4]), sp:U(SP[4]), spName:N(SP[4]), kind:'review', created:bdAgo(2, 14), assignee:'Jordan Blake'});                              // owner on leave
+task({account:A(SP[5]), sp:U(SP[5]), spName:N(SP[5]), kind:'review', created:hoursAgo(4), assignee:null});                                        // unassigned
+task({account:A(movedOn), sp:U(movedOn), spName:N(movedOn), kind:'review', created:bdAgo(4), assignee:'Priya Nair'});                              // moved past review → close
+task({account:'Wildroot Teas', sp:closedDone, spName:'GIFT-TIN-1990', kind:'qc', qc:'Final count', created:bdAgo(5), assignee:'Liam Chen'});          // project complete → close
+task({account:'Moonlit Sleepwear', sp:closedCancel, spName:'POLYBAG-1991', kind:'review', created:bdAgo(6), assignee:'Liam Chen'});                // cancelled → close
+task({account:'Velo Sport Bottles', kind:'template', spName:'Bottle + Cap Combo', created:bdAgo(2), assignee:'Liam Chen'});                        // template approved → close
+task({account:"Mabel's Bakeshop Supply", kind:'template', spName:'Cookie Cutter 6-Set', created:bdAgo(2, 13), assignee:'Priya Nair'});              // template pending
+task({account:'Tidepool Toys', sp:uuid(999), spName:'MYSTERY-BOX', kind:'review', created:bdAgo(1, 15), assignee:'Ethan Brooks', url:'https://app.example.com/special-projects/list'}); // unmatched
+// completed in the last 14 days (median QC response)
+const ROUTE = {'Phoenix':'Maya Okafor','Phoenix 2':'Liam Chen','Columbus':'Priya Nair','Columbus 2':'Priya Nair','Atlanta':'Sofia Marquez','Salt Lake City':'Liam Chen','Charlotte':'Ethan Brooks'};
+for(let i = 0; i < 26; i++){ const s = pick(SP.filter(x => x.SOURCE === 'Merchant App' && ROUTE[x.WAREHOUSE_NAME])); const c = bdAgo(1 + Math.floor(rnd() * 8), 9 + Math.floor(rnd() * 5)); const kind = rnd() < .6 ? 'qc' : 'review';
+  task({account:A(s), sp:U(s), spName:N(s), kind, qc:pick(['Kit photo','Label placement','First article','Final count']), created:c, assignee:ROUTE[s.WAREHOUSE_NAME], completed:true, completedAt:new Date(new Date(c).getTime() + (1 + rnd() * (kind === 'qc' ? 6 : 20)) * 3600e3).toISOString()}); }
+const TEMPLATES = {'Bottle + Cap Combo':'active','Cookie Cutter 6-Set':'pending_review'};
+
+/* ---------- CRM cases ---------- */
+const CASES = []; let cn = 0;
+const SUBJ = ['When will my holiday kits be ready?','Relabel request – updated SKU labels attached','Damaged units found during inspection','Change to insert quantity','Need tracking for retail pallet delivery','Can we add a second SKU to the bundle?','Invoice question on special project','Units missing after disassembly','Please rush – launch date moved up','Photo approval for first article'];
+function cs({owner, status, sub = '', created, lastHE, lastCust, byCust = false, subject, asana = '', account}){
+  cn++; const id = `500DM${String(cn).padStart(10,'0')}`;
+  CASES.push({Id:id, CaseNumber:String(31000 + cn).padStart(8,'0'), Subject:subject || pick(SUBJ), Status:status, Sub_Status__c:sub, Priority:'',
+    Last_HE_Activity__c:lastHE || null, Last_Customer_Activity__c:lastCust || null, Is_Last_activity_by_Customer__c:byCust, Asana__c:asana || null,
+    OwnerId:LIAISON_SF[owner], Owner:{Name:owner}, Account:{Name:account || pick(ACCOUNTS)}, CreatedDate:created, LastModifiedDate:lastHE || created});
+}
+cs({owner:'Maya Okafor', status:'New', created:bdAgo(1, 10), subject:N(pastSla), account:A(pastSla), lastCust:bdAgo(1,10), byCust:true});     // linked by subject, >4 BH
+cs({owner:'Priya Nair', status:'Team Action Required', sub:'Awaiting Ops', created:bdAgo(15), lastHE:daysAgo(11), lastCust:daysAgo(3), byCust:true, account:'Peakform Nutrition', subject:'Please rush – launch date moved up', asana:`https://app.example.com/special-projects/detail/${U(SP[2])}`}); // SAR idle, linked by field
+cs({owner:'Sofia Marquez', status:'Open', created:hoursAgo(30), account:'Copperline Cookware', subject:'Need tracking for retail pallet delivery'});
+cs({owner:'Hannah Weiss', status:'Client Action Required', created:bdAgo(9), lastHE:daysAgo(6), account:'Hearthstone Home', subject:'Units missing after disassembly', asana:`https://app.example.com/special-projects/detail/${U(cnb)}`}); // owner departed
+cs({owner:'Liam Chen', status:'New', created:hoursAgo(1), account:'Velo Sport Bottles', subject:'Photo approval for first article'}); // within policy
+for(let i = 0; i < 24; i++){ const owner = pick(['Maya Okafor','Liam Chen','Priya Nair','Sofia Marquez','Ethan Brooks','Maya Okafor','Priya Nair']); const st = pick(['Open','Client Action Required','Team Action Required','Client Action Required','Open']);
+  const age = 1 + Math.floor(rnd() * 12); cs({owner, status:st, sub: st === 'Team Action Required' ? pick(['Awaiting Ops','Awaiting Billing']) : '', created:bdAgo(age), lastHE:daysAgo(Math.floor(rnd() * Math.min(age, 9))), lastCust:daysAgo(Math.floor(rnd() * age)), byCust: rnd() < .4}); }
+
+/* ---------- persisted demo edits ---------- */
+const P = ls.get(LSK, {cases:{}, tasks:{}, stories:{}, outbox:[]});
+const save = () => ls.set(LSK, P);
+function applyPatches(){
+  for(const c of CASES){ const p = P.cases[c.Id]; if(p){ Object.assign(c, p); if(p.OwnerId){ const nm = Object.keys(LIAISON_SF).find(k => LIAISON_SF[k] === p.OwnerId); c.Owner = {Name: nm || c.Owner.Name}; } } }
+  for(const t of TASKS){ const p = P.tasks[t.gid]; if(p){ if(p.assignee){ const nm = Object.keys(LIAISON_TASK).find(k => LIAISON_TASK[k] === p.assignee); t.assignee = {gid:p.assignee, name:nm || 'Someone'}; } if(p.completed){ t.completed = true; t.completed_at = p.completed_at; } } }
+}
+applyPatches();
+const STORY_TEXT = ['Ops confirmed the kit components are staged — starting tomorrow AM.','Merchant asked if we can split this into two waves.','Labels arrived damaged, requesting a reprint from the merchant.','Waiting on the merchant to approve the first-article photo.','Counted 1,184 of 1,200 units — 16 short, checking receiving.'];
+const EMAILS = ['Hi team, just checking in on timing — we have a launch on Friday and need these out by Thursday. Thanks!','Thanks for the update. Attached are the corrected labels; please use version 3.','We noticed a few units arrived dented. Can you set those aside and send photos?','Can you confirm the final unit count before you bill this project?'];
+window.__demoDirty = false;
+
+/* ---------- fake connector ---------- */
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const cols = a => a.map(name => ({name}));
+const SPC = ['SPECIAL_PROJECT_ID','SPECIAL_PROJECT_NUMBER','SPECIAL_PROJECT_DESCRIPTION','SOURCE','WAREHOUSE_NAME','WAREHOUSE_IDENTIFIER','COMPLETION_ACTION','CREATED_AT','CREATED_BY_NAME','IS_CREATED_BY_MERCHANT','SLA_DATE','ORIGINAL_SLA_DATE','SLA_CHANGE_COUNT','SUBMITTED_AT','REVIEWED_AT','ORDER_SUBMITTED_AT','PICKING_STARTED_AT','WORK_STARTED_AT','RECEIVING_STARTED_AT','COMPLETION_DATE','ASANA_LINK','APP_LINK','ACCOUNT_NAME','SPECIAL_PROJECT_STATUS','SPECIAL_PROJECT_TYPE'];
+const mcp = { async callTool(server, tool, input){
+  await wait(120 + rnd() * 380);
+  const out = payload => ({payload});
+  switch(tool){
+    case 'execute_query': {
+      const q = input.query || '';
+      if(/assembly_templates/i.test(q)) return out({data:{cols:cols(['NAME','STATUS','APPROVED_AT_UTC','UPDATED_AT_UTC']), rows:Object.entries(TEMPLATES).map(([k,v]) => [k, v, null, daysAgo(1)])}});
+      if(/\bID, SPECIAL_PROJECT_STATUS ST/.test(q)) { const ids = [...q.matchAll(/'([0-9a-f-]{36})'/g)].map(m => m[1]); return out({data:{cols:cols(['ID','ST','SLA_DATE']), rows:ids.map(id => { const s = SP.find(x => x.SPECIAL_PROJECT_ID === id); return s ? [id, s.SPECIAL_PROJECT_STATUS, s.SLA_DATE] : CLOSED.has(id) ? [id, CLOSED.get(id), null] : null; }).filter(Boolean)}}); }
+      return out({data:{cols:cols(SPC), rows:SP.map(r => SPC.map(c => r[c]))}});
+    }
+    case 'get_tasks': return out({data:TASKS.map(t => ({...t})), next_page:null});
+    case 'get_task_stories': { const own = (P.stories[input.task_id] || []).slice().reverse(); const base = [{created_at:hoursAgo(5 + (+input.task_id % 30)), created_by:{name:pick(['Ops Lead – Phoenix','Maya Okafor','Ops Lead – Columbus','Priya Nair'])}, text:STORY_TEXT[+input.task_id % STORY_TEXT.length]}]; return out({data:own.concat(base)}); }
+    case 'soqlQuery': {
+      const q = input.q || '';
+      if(/FROM EmailMessage/.test(q)){ const id = (q.match(/ParentId = '([^']+)'/) || [])[1]; const i = CASES.findIndex(c => c.Id === id); return out({records: i < 0 ? [] : [{CreatedDate:CASES[i].Last_Customer_Activity__c || CASES[i].CreatedDate, Incoming:CASES[i].Is_Last_activity_by_Customer__c, Subject:'Re: ' + CASES[i].Subject, TextBody:EMAILS[i % EMAILS.length]}]}); }
+      if(/CaseNumber = '/.test(q)){ const num = (q.match(/CaseNumber = '(\d+)'/) || [])[1]; const c = CASES.find(x => x.CaseNumber === num); return out({records: c ? [{Id:c.Id, CaseNumber:c.CaseNumber, Asana__c:c.Asana__c}] : []}); }
+      return out({records: CASES.filter(c => c.Status !== 'Resolved').map(c => ({...c}))});
+    }
+    case 'updateSobjectRecord': { const c = CASES.find(x => x.Id === input.id); if(!c) throw {code:'tool_error', message:'Case not found (demo)'}; P.cases[c.Id] = Object.assign(P.cases[c.Id] || {}, input.body); save(); applyPatches(); window.__demoDirty = true; return out({id:c.Id, success:true, demo:true}); }
+    case 'update_tasks': { for(const t of input.tasks || []){ P.tasks[t.task] = Object.assign(P.tasks[t.task] || {}, t.assignee ? {assignee:t.assignee} : {}, t.completed ? {completed:true, completed_at:new Date().toISOString()} : {}); } save(); applyPatches(); window.__demoDirty = true; return out({data:[], demo:true}); }
+    case 'add_comment': { const txt = input.text || String(input.html_text || '').replace(/<[^>]+>/g, '').trim(); (P.stories[input.task_id] = P.stories[input.task_id] || []).push({created_at:new Date().toISOString(), created_by:{name:'You (demo)'}, text:txt}); save(); return out({data:{gid:'demo'}, demo:true}); }
+    case 'slack_send_message': case 'slack_send_message_draft': { P.outbox.unshift({at:Date.now(), to:input.channel_id, draft:tool.endsWith('draft'), text:input.message}); P.outbox = P.outbox.slice(0, 50); save(); window.dispatchEvent(new CustomEvent('demo-slack', {detail:{to:input.channel_id, draft:tool.endsWith('draft')}})); return out({ok:true, demo:true}); }
+  }
+  throw {code:'tool_error', message:`Demo has no ${tool}`};
+}};
+
+/* ---------- fake shared storage (this browser only) ---------- */
+const store = ls.get(LSDB, {}); const subs = [];
+const snap = p => ({exists: p in store, id: p.split('/').pop(), data: () => store[p] && JSON.parse(JSON.stringify(store[p])), metadata:{fromCache:false}});
+const notify = () => { ls.set(LSDB, store); for(const s of subs) s(); };
+const colDocs = c => Object.keys(store).filter(k => k.startsWith(c + '/') && k.split('/').length === c.split('/').length + 1);
+const db = {
+  doc: p => ({ async get(){ return snap(p); }, async set(v){ store[p] = JSON.parse(JSON.stringify(v)); notify(); }, async update(v){ store[p] = Object.assign(store[p] || {}, v); notify(); }, async delete(){ delete store[p]; notify(); },
+    onSnapshot(f){ const run = () => f(snap(p)); subs.push(run); setTimeout(run, 0); return () => subs.splice(subs.indexOf(run), 1); } }),
+  collection(c){ let ord = null, lim = null; const q = {
+    doc: k => db.doc(c + '/' + k), orderBy(f, dir){ ord = [f, dir]; return q; }, limit(nn){ lim = nn; return q; },
+    onSnapshot(f){ const run = () => { let d = colDocs(c).map(snap); if(ord) d.sort((a, b) => (a.data()[ord[0]] > b.data()[ord[0]] ? 1 : -1) * (ord[1] === 'desc' ? -1 : 1)); if(lim) d = d.slice(0, lim); f({docs:d}); }; subs.push(run); setTimeout(run, 0); return () => subs.splice(subs.indexOf(run), 1); } }; return q; },
+};
+const user = { async me(){ return {id:'demo-user', name:'You (demo)'}; }, async id(){ return 'demo-user'; }, async profiles(ids){ return Object.fromEntries(ids.map(i => [i, {name: i === 'demo-user' ? 'You (demo)' : 'Teammate'}])); } };
+
+window.DEMO = {
+  mcp, db, user, outbox: () => P.outbox.slice(),
+  reset(){ ls.del(LSK); ls.del(LSDB); try{ localStorage.removeItem('lc.filters.v1'); }catch(e){} location.hash = ''; location.reload(); },
+  find(url){ // look up what a demo link points at
+    const id = (url.match(/detail\/([0-9a-f-]{36})/) || [])[1]; if(id){ const s = SP.find(x => x.SPECIAL_PROJECT_ID === id); if(s) return {kind:'Merchant App project', title:`${s.SPECIAL_PROJECT_NUMBER} · ${s.ACCOUNT_NAME}`, lines:[s.SPECIAL_PROJECT_DESCRIPTION, `Status: ${s.SPECIAL_PROJECT_STATUS}`, `Warehouse: ${s.WAREHOUSE_NAME}`, `SLA: ${s.SLA_DATE || '—'}`]}; if(CLOSED.has(id)) return {kind:'Merchant App project', title:'Closed project', lines:[`Status: ${CLOSED.get(id)}`]}; }
+    const c = CASES.find(x => url.includes(x.Id)); if(c) return {kind:'CRM case', title:`Case ${c.CaseNumber} · ${c.Account.Name}`, lines:[c.Subject, `Status: ${c.Status}${c.Sub_Status__c ? ' / ' + c.Sub_Status__c : ''}`, `Owner: ${c.Owner.Name}`]};
+    const t = TASKS.find(x => url.endsWith('/' + x.gid)); if(t) return {kind:'Task', title:t.name, lines:[t.completed ? 'Completed' : 'Open', `Assignee: ${t.assignee ? t.assignee.name : 'unassigned'}`, ...(P.stories[t.gid] || []).map(s => `Comment: ${s.text}`)]};
+    const s2 = SP.find(x => x.ASANA_LINK === url); if(s2) return {kind:'Tracker task', title:`${s2.SPECIAL_PROJECT_NUMBER} · ${s2.ACCOUNT_NAME}`, lines:[s2.SPECIAL_PROJECT_DESCRIPTION, `Status: ${s2.SPECIAL_PROJECT_STATUS}`]};
+    return {kind:'Link', title:url, lines:['In the live console this opens the source system.']};
+  },
+};
+})();
+
+</script>
+<script>
+{
+/* ============================ CONFIG ============================ */
+const CONFIG = {
+  tz: 'America/New_York', bizStart: 9, bizEnd: 17,
+  legacyWindowDays: 120,
+  excludeWarehouses: ['Partner 3PL (external)'],
+  notificationsProject: 'sp-notifications',
+  sfBase: 'https://crm.example.com/case/',
+  // status: active | leave | departed ; boardsOnly: shows on boards but is never routed new work
+  LIAISONS: [
+    {name:'Maya Okafor',status:'active',boardsOnly:false},
+    {name:'Liam Chen',status:'active',boardsOnly:false},
+    {name:'Priya Nair',status:'active',boardsOnly:false},
+    {name:'Jordan Blake',status:'leave',boardsOnly:false},
+    {name:'Sofia Marquez',status:'active',boardsOnly:false},
+    {name:'Ethan Brooks',status:'active',boardsOnly:false},
+    {name:'Hannah Weiss',status:'departed',boardsOnly:false},
+    {name:'Marcus Allen',status:'active',boardsOnly:true},
+  ],
+  // IDs below are placeholders in the formats the live tools expect
+  PEOPLE: {
+    'Maya Okafor':  {sf:'005DM0000000001',asana:'9001',slack:'UDEMO0001'},
+    'Liam Chen':    {sf:'005DM0000000002',asana:'9002',slack:'UDEMO0002'},
+    'Priya Nair':   {sf:'005DM0000000003',asana:'9003',slack:'UDEMO0003'},
+    'Jordan Blake': {sf:'005DM0000000004',asana:'9004',slack:'UDEMO0004'},
+    'Sofia Marquez':{sf:'005DM0000000005',asana:'9005',slack:'UDEMO0005'},
+    'Ethan Brooks': {sf:'005DM0000000006',asana:'9006',slack:''},
+    'Hannah Weiss': {sf:'005DM0000000007',asana:'9007',slack:''},
+    'Marcus Allen': {sf:'005DM0000000008',asana:'9008',slack:'UDEMO0008'},
+  },
+  ROLES: { liaisonManager:{name:'Marcus Allen',slack:'UDEMO0008'} },
+  WAREHOUSES: {
+    'Phoenix':       {primary:'Maya Okafor',  backup:'Liam Chen',    manager:{name:'Rosa Delgado',slack:'UDEMO0101'}, gm:{name:'Kevin Osei',slack:'UDEMO0201'}, guess:false},
+    'Phoenix 2':     {primary:'Liam Chen',    backup:'Maya Okafor',  manager:{name:'Tyler Grant',slack:'UDEMO0102'}, gm:{name:'Kevin Osei',slack:'UDEMO0201'}, guess:true},
+    'Columbus':      {primary:'Priya Nair',   backup:'Sofia Marquez',manager:{name:'Dana Whitfield',slack:'UDEMO0103'}, gm:{name:'Alicia Romero',slack:'UDEMO0202'}, guess:false},
+    'Columbus 2':    {primary:'Jordan Blake', backup:'Priya Nair',   manager:{name:'Victor Lam',slack:''}, gm:{name:'Alicia Romero',slack:'UDEMO0202'}, guess:true},
+    'Atlanta':       {primary:'Sofia Marquez',backup:'Ethan Brooks', manager:{name:'Jamal Carter',slack:'UDEMO0104'}, gm:{name:'Erin Walsh',slack:'UDEMO0203'}, guess:false},
+    'Salt Lake City':{primary:'Liam Chen',    backup:'Maya Okafor',  manager:{name:'Nora Lindqvist',slack:'UDEMO0105'}, gm:{name:'',slack:''}, guess:true},
+    'Charlotte':     {primary:'',             backup:'',             manager:{name:'Ben Okoro',slack:''}, gm:{name:'Erin Walsh',slack:'UDEMO0203'}, guess:true},
+  },
+  ACCOUNT_OVERRIDES: {},
+};
+const SRV = {mb:'Projects DB', sf:'CRM', as:'Tasks', sl:'Chat'};
+
+/* ============================ helpers ============================ */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => (typeof u === 'string' && /^https:\/\//.test(u)) ? u : '';
+const norm = s => String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const first = n => String(n||'').split(' ')[0] || 'there';
+const keyId = k => String(k).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,140);
+const fmtN = n => (n==null||isNaN(n)) ? '—' : Number(n).toLocaleString('en-US');
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',4200);}
+
+/* --- Eastern-time business calendar --- */
+const etFmt = new Intl.DateTimeFormat('en-CA',{timeZone:CONFIG.tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,weekday:'short'});
+function et(d){const p={};for(const x of etFmt.formatToParts(d))p[x.type]=x.value;return {date:`${p.year}-${p.month}-${p.day}`,min:(+p.hour%24)*60+(+p.minute),wd:p.weekday};}
+const isWeekend = ds => {const w=new Date(ds+'T12:00:00Z').getUTCDay();return w===0||w===6;};
+const addDay = (ds,n=1) => {const d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+const todayET = () => et(new Date()).date;
+function nextBizDay(ds){let d=addDay(ds);while(isWeekend(d))d=addDay(d);return d;}
+const toDate = v => { if(!v) return null; const d = new Date(String(v).replace('+0000','Z')); return isNaN(d) ? null : d; };
+const dateOnly = v => v ? String(v).slice(0,10) : null;
+/** business days elapsed after the ET date of ts, up to today */
+function bizDaysSince(ts){const d=toDate(ts);if(!d)return null;let s=et(d).date,t=todayET(),n=0;while(s<t){s=addDay(s);if(!isWeekend(s))n++;}return n;}
+/** business days from a date string (exclusive) to today (inclusive), positive when today is after it */
+function bizDaysAfter(ds){if(!ds)return null;let t=todayET();if(t<=ds)return 0;let s=ds,n=0;while(s<t){s=addDay(s);if(!isWeekend(s))n++;}return n;}
+/** business hours (9–5 ET, Mon–Fri) between ts and now */
+function bizHoursSince(ts, end=new Date()){
+  const a=toDate(ts);if(!a)return null;const A=et(a),B=et(end);let d=A.date,h=0;const S=CONFIG.bizStart*60,E=CONFIG.bizEnd*60;
+  while(d<=B.date){ if(!isWeekend(d)){ const lo=Math.max(S, d===A.date?A.min:0), hi=Math.min(E, d===B.date?B.min:1440); if(hi>lo)h+=(hi-lo);} d=addDay(d); if(h>1e6)break;}
+  return h/60;
+}
+const calDaysSince = ts => {const d=toDate(ts);return d?Math.floor((Date.now()-d)/864e5):null;};
+const shortDate = ds => { if(!ds) return '—'; const d=new Date(String(ds).slice(0,10)+'T12:00:00Z'); return d.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}); };
+const ago = ts => { const d=toDate(ts); if(!d) return '—'; const m=Math.round((Date.now()-d)/60000); if(m<60) return m+'m ago'; if(m<1440) return Math.round(m/60)+'h ago'; return Math.round(m/1440)+'d ago'; };
+
+/* ============================ state ============================ */
+const S = {
+  sps:[], spsByUuid:new Map(), spsByAsana:new Map(), notifs:[], cases:[], templates:new Map(), notifSpStatus:new Map(),
+  cfg:null, assign:new Map(), links:new Map(), trail:new Map(), dm:new Map(), log:[],
+  sel:new Set(), loadedAt:null, src:{}, me:null, profiles:{},
+};
+let MCP=null, DB=null, USER=null;
+
+function cfg(){ // defaults merged with saved overrides
+  const o=S.cfg||{};
+  const liaisons = o.liaisons || CONFIG.LIAISONS;
+  const people = Object.assign({}, CONFIG.PEOPLE, o.people||{});
+  const warehouses = Object.assign({}, CONFIG.WAREHOUSES, o.warehouses||{});
+  const roles = Object.assign({}, CONFIG.ROLES, o.roles||{});
+  const accountOverrides = Object.assign({}, CONFIG.ACCOUNT_OVERRIDES, o.accountOverrides||{});
+  return {liaisons, people, warehouses, roles, accountOverrides};
+}
+const liaison = n => cfg().liaisons.find(l=>l.name===n);
+const routable = n => { const l=liaison(n); return !!l && l.status==='active' && !l.boardsOnly; };
+function personByAsana(gid){ const p=cfg().people; for(const [n,v] of Object.entries(p)) if(v.asana===gid) return n; return null; }
+function personBySf(id){ const p=cfg().people; for(const [n,v] of Object.entries(p)) if(v.sf===id) return n; return null; }
+function canonName(n){ if(!n) return null; const p=cfg().people; if(p[n]) return n; for(const [k,v] of Object.entries(p)) if((v.aka||[]).includes(n)) return k; return n; }
+
+/* ============================ connectors ============================ */
+function friendly(e, server){
+  const c = e && e.code;
+  if(c==='tool_error') return `${server} reported: ${String(e.message||'an error').slice(0,240)}`;
+  return `${server}: ${String(e && (e.message||e) || 'unknown error').slice(0,240)}`;
+}
+async function call(server, tool, input){
+  if(!MCP) throw {code:'not_granted', message:'no connector access'};
+  const r = await MCP.callTool(server, tool, input, {cache:false});
+  return r.payload;
+}
+async function callRetry(server, tool, input){
+  try { return await call(server, tool, input); }
+  catch(e){ if(e && e.retryable){ await sleep((e.retryAfterMs||1500)+Math.random()*800); return call(server, tool, input);} throw e; }
+}
+function setPill(src, state, msg){ S.src[src]={state,msg}; const p=$(`.pill[data-src=${src}]`); if(p){p.dataset.s=state; p.dataset.msg=msg||'';} }
+
+/* ============================ loaders ============================ */
+const SP_SQL = `SELECT SPECIAL_PROJECT_ID, SPECIAL_PROJECT_NUMBER, SPECIAL_PROJECT_DESCRIPTION, SOURCE, WAREHOUSE_NAME, WAREHOUSE_IDENTIFIER, COMPLETION_ACTION, CREATED_AT, CREATED_BY_NAME, IS_CREATED_BY_MERCHANT, SLA_DATE, ORIGINAL_SLA_DATE, SLA_CHANGE_COUNT, SUBMITTED_AT, REVIEWED_AT, ORDER_SUBMITTED_AT, PICKING_STARTED_AT, WORK_STARTED_AT, RECEIVING_STARTED_AT, COMPLETION_DATE, ASANA_LINK, APP_LINK, ACCOUNT_NAME, SPECIAL_PROJECT_STATUS, SPECIAL_PROJECT_TYPE
+FROM analytics.special_projects
+WHERE COALESCE(WAREHOUSE_NAME,'') NOT IN ('Partner 3PL (external)')
+  AND COALESCE(SPECIAL_PROJECT_STATUS,'') NOT ILIKE '%billing review%'
+  AND COALESCE(SPECIAL_PROJECT_STATUS,'') NOT IN ('Complete','Cancelled','Completed','Completed (Not Billed)','Needs to be billed')
+  AND (SOURCE = 'Merchant App' OR CREATED_AT >= DATEADD(day, -${CONFIG.legacyWindowDays}, CURRENT_DATE))
+ORDER BY CREATED_AT DESC`;
+
+function mbRows(p){
+  const d = p && (p.data || p); if(!d || !d.rows) throw {code:'tool_error', message:(p&&p.error)||'Projects DB returned no rows object'};
+  const cols = d.cols.map(c=>c.name);
+  return d.rows.map(r=>Object.fromEntries(cols.map((c,i)=>[c,r[i]])));
+}
+const asanaGid = u => { const m=String(u||'').match(/(?:task\/|\/)(\d{6,})(?:\/f)?\/?$/); return m?m[1]:null; };
+const appUuid = u => { const m=String(u||'').match(/special-projects\/detail\/([0-9a-f-]{36})/i); return m?m[1].toLowerCase():null; };
+
+function statusInfo(r){
+  const s=String(r.SPECIAL_PROJECT_STATUS||'').trim(), l=s.toLowerCase();
+  const st = (k,label,stamp)=>({kind:k,label,stamp});
+  if(l==='pending-review') return st('review','Pending Review', r.SUBMITTED_AT||r.CREATED_AT);
+  if(l==='await-order-submission') return st('await','Awaiting order submission', r.REVIEWED_AT||r.SUBMITTED_AT||r.CREATED_AT);
+  if(l==='unable-to-submit') return st('unable','Unable to Submit', r.REVIEWED_AT||r.SUBMITTED_AT||r.CREATED_AT);
+  if(/sent.?back|changes.?requested|returned.?to.?merchant/.test(l)) return st('sentback','Draft sent back', r.REVIEWED_AT||r.CREATED_AT);
+  if(/draft/.test(l)) return st('draft','Draft', r.CREATED_AT);
+  if(l==='completed, not billed') return st('cnb','Completed, not billed', r.COMPLETION_DATE||r.CREATED_AT);
+  if(l==='pick in progress') return st('pick','Pick In Progress', r.PICKING_STARTED_AT||r.ORDER_SUBMITTED_AT||r.CREATED_AT);
+  if(l==='sp in progress') return st('work','SP In Progress', r.WORK_STARTED_AT||r.PICKING_STARTED_AT||r.CREATED_AT);
+  if(l==='ready to start!') return st('ready','Ready To Start', r.ORDER_SUBMITTED_AT||r.CREATED_AT);
+  if(l==='project not started'){
+    if(r.SOURCE==='Merchant App' && !r.SUBMITTED_AT && !r.ORDER_SUBMITTED_AT && !r.COMPLETION_ACTION) return {kind:'draft',label:'Draft (inferred)',stamp:r.CREATED_AT,inferred:true};
+    return st('notstarted','Project Not Started', r.ORDER_SUBMITTED_AT||r.CREATED_AT);
+  }
+  return st('other', s || (r.SOURCE==='Asana'?'Open (Asana)':'Open'), r.CREATED_AT);
+}
+async function loadSPs(){
+  setPill('projects','load');
+  const rows = mbRows(await callRetry(SRV.mb,'execute_query',{database_id:1, query:SP_SQL, limit_rows:2000, summary_mode:true}));
+  const sps = rows.filter(r => !CONFIG.excludeWarehouses.includes(r.WAREHOUSE_NAME)).map(r => {
+    const si = statusInfo(r);
+    const uuid = (r.SOURCE==='Merchant App' ? String(r.SPECIAL_PROJECT_ID||'').toLowerCase() : appUuid(r.APP_LINK)) || null;
+    return {
+      t:'sp', key:'sp:'+(r.SPECIAL_PROJECT_ID||r.ASANA_LINK), id:r.SPECIAL_PROJECT_ID, uuid,
+      number:r.SPECIAL_PROJECT_NUMBER||'(no number)', desc:r.SPECIAL_PROJECT_DESCRIPTION||'',
+      source:r.SOURCE, account:r.ACCOUNT_NAME||'—', warehouse:r.WAREHOUSE_NAME||'—', whId:r.WAREHOUSE_IDENTIFIER||'',
+      type:r.SPECIAL_PROJECT_TYPE||'—', rawStatus:r.SPECIAL_PROJECT_STATUS||'', status:si.label, skind:si.kind, statusInferred:!!si.inferred,
+      statusSince:si.stamp, bdInStatus:bizDaysSince(si.stamp),
+      disposition:r.COMPLETION_ACTION||null, merchant:!!r.IS_CREATED_BY_MERCHANT, createdBy:r.CREATED_BY_NAME||'',
+      created:r.CREATED_AT, ageDays:calDaysSince(r.CREATED_AT), sla:dateOnly(r.SLA_DATE), origSla:dateOnly(r.ORIGINAL_SLA_DATE), slaChanges:+r.SLA_CHANGE_COUNT||0,
+      stages:{created:r.CREATED_AT,submitted:r.SUBMITTED_AT,reviewed:r.REVIEWED_AT,order_submitted:r.ORDER_SUBMITTED_AT,picking:r.PICKING_STARTED_AT,work:r.WORK_STARTED_AT,receiving:r.RECEIVING_STARTED_AT,completion:r.COMPLETION_DATE},
+      appUrl:safeUrl(r.APP_LINK), asanaUrl:safeUrl(r.ASANA_LINK), asanaGid:asanaGid(r.ASANA_LINK),
+    };
+  });
+  S.sps = sps; S.spsByUuid = new Map(); S.spsByAsana = new Map();
+  for(const s of sps){ if(s.uuid && s.source==='Merchant App') S.spsByUuid.set(s.uuid,s); if(s.asanaGid){ if(!S.spsByAsana.has(s.asanaGid)) S.spsByAsana.set(s.asanaGid,[]); S.spsByAsana.get(s.asanaGid).push(s);} }
+  setPill('projects','ok', `${sps.length} open SPs`);
+}
+
+const NOTIF_RE = /^(.*?) - (Special Project|Assembly Template) '(.+?)'(?: quality control '(.+?)')? (is awaiting approval|was submitted for review)\s*$/;
+async function loadNotifs(){
+  setPill('asana','load');
+  const since = new Date(Date.now()-14*864e5).toISOString();
+  const all=[]; let input={project:CONFIG.notificationsProject, completed_since:since, limit:100, opt_fields:'name,notes,assignee.name,completed,completed_at,created_at,permalink_url'}; let n=0;
+  while(true){
+    const p = await callRetry(SRV.as,'get_tasks',input);
+    if(p && p.error) throw {code:'tool_error', message:p.error.message||String(p.error)};
+    all.push(...((p&&p.data)||[]));
+    const off = p && p.next_page && p.next_page.offset; if(!off || ++n>=10) break;
+    input = Object.assign({}, input, {offset:off});
+  }
+  const cutoff = Date.now()-14*864e5;
+  S.notifs = all.filter(t => toDate(t.created_at) >= cutoff || !t.completed).map(t => {
+    const m = String(t.name||'').trim().match(NOTIF_RE);
+    const notes = t.notes||'';
+    const kind = !m ? 'other' : (m[2]==='Assembly Template' ? 'template' : (m[4] ? 'qc' : 'review'));
+    const tplUuid = (notes.match(/assembly-templates\/([0-9a-f-]{36})/i)||[])[1];
+    return {t:'notif', key:'nt:'+t.gid, gid:t.gid, name:t.name, kind, account:m?m[1].trim():(notes.match(/Account:\s*(.+)/)||[])[1]||'—', spName:m?m[3]:'', qcType:m?m[4]||'':'',
+      uuid:appUuid(notes), tplUuid:tplUuid?tplUuid.toLowerCase():null, url:safeUrl(t.permalink_url)||`https://app.asana.com/0/${CONFIG.notificationsProject}/${t.gid}`,
+      appUrl:safeUrl((notes.match(/URL:\s*(https:\/\/\S+)/)||[])[1]), assignee:t.assignee?canonName(personByAsana(t.assignee.gid)||String(t.assignee.name||'').replace(/\s*\(.*$/,'')):null, assigneeGid:t.assignee?t.assignee.gid:null,
+      completed:!!t.completed, completedAt:t.completed_at, created:t.created_at,
+      ageBH: t.completed ? bizHoursSince(t.created_at, toDate(t.completed_at)) : bizHoursSince(t.created_at)};
+  });
+  setPill('asana','ok', `${S.notifs.filter(x=>!x.completed).length} open notifications`);
+}
+async function loadNotifContext(){ // statuses of SPs named in notifications (incl. completed/cancelled) + template status
+  const uuids=[...new Set(S.notifs.map(n=>n.uuid).filter(Boolean))].filter(u=>/^[0-9a-f-]{36}$/.test(u));
+  S.notifSpStatus = new Map();
+  if(uuids.length){
+    const rows = mbRows(await callRetry(SRV.mb,'execute_query',{database_id:1, limit_rows:2000, summary_mode:true,
+      query:`SELECT LOWER(SPECIAL_PROJECT_ID) ID, SPECIAL_PROJECT_STATUS ST, SLA_DATE FROM analytics.special_projects WHERE LOWER(SPECIAL_PROJECT_ID) IN (${uuids.map(u=>`'${u}'`).join(',')})`}));
+    for(const r of rows) S.notifSpStatus.set(r.ID, {status:r.ST, sla:dateOnly(r.SLA_DATE)});
+  }
+  const names=[...new Set(S.notifs.filter(n=>n.kind==='template').map(n=>n.spName))].filter(Boolean);
+  S.templates = new Map();
+  if(names.length){
+    const q = names.map(n=>`'${n.replace(/'/g,"''")}'`).join(',');
+    const rows = mbRows(await callRetry(SRV.mb,'execute_query',{database_id:2, limit_rows:2000, summary_mode:true,
+      query:`SELECT NAME, STATUS, APPROVED_AT_UTC, UPDATED_AT_UTC FROM ops.assembly_templates WHERE NAME IN (${q}) ORDER BY UPDATED_AT_UTC DESC`}));
+    for(const r of rows) if(!S.templates.has(r.NAME)) S.templates.set(r.NAME, {status:r.STATUS, approvedAt:r.APPROVED_AT_UTC});
+  }
+}
+async function loadCases(){
+  setPill('salesforce','load');
+  const q = "SELECT Id, CaseNumber, Subject, Status, Sub_Status__c, Priority, Last_HE_Activity__c, Last_Customer_Activity__c, Is_Last_activity_by_Customer__c, Asana__c, OwnerId, Owner.Name, Account.Name, CreatedDate, LastModifiedDate FROM Case WHERE IsClosed = false AND OwnerId IN (SELECT Id FROM User WHERE Department = 'Special Projects') ORDER BY CreatedDate DESC LIMIT 2000";
+  const p = await callRetry(SRV.sf,'soqlQuery',{q});
+  if(p && p.error) throw {code:'tool_error', message:p.error.message||String(p.error)};
+  const recs = (p&&p.records)||[];
+  S.cases = recs.map(c => ({t:'case', key:'cs:'+c.CaseNumber, id:c.Id, number:c.CaseNumber, subject:c.Subject||'', status:c.Status, sub:c.Sub_Status__c||'',
+    priority:c.Priority||'', lastHE:c.Last_HE_Activity__c, lastCust:c.Last_Customer_Activity__c, lastByCust:!!c.Is_Last_activity_by_Customer__c,
+    asanaField:c.Asana__c||'', ownerId:c.OwnerId, owner:canonName(personBySf(c.OwnerId)||(c.Owner&&c.Owner.Name)||''), account:(c.Account&&c.Account.Name)||'—',
+    created:c.CreatedDate, modified:c.LastModifiedDate, url:CONFIG.sfBase+c.Id+'/view'}));
+  setPill('salesforce','ok', `${S.cases.length} open cases`);
+}
+
+/* ============================ derive ============================ */
+const TRIG = {
+  past_sla:      {label:'Past SLA', step:false, p:'P1', tip:'Open and past its SLA date', next:'Get a committed finish date from ops, update the merchant, and only move the SLA with a reason.'},
+  review_1bd:    {label:'Pending Review >1 BD', step:1, tip:'Waiting for liaison review more than 1 business day', next:'Review the request in the Merchant App: approve it or send it back with the exact change needed.'},
+  await_1bd:     {label:'Awaiting order >1 BD', step:1, tip:'Approved but the SP order hasn’t been submitted for over 1 business day', next:'Submit the SP order, or ask the merchant for whatever is blocking submission.'},
+  unable:        {label:'Unable to Submit', step:0, tip:'The Merchant App could not submit the order', next:'Open the SP in the app, fix the inventory or address problem, and resubmit — or tell the merchant what is missing.'},
+  sentback_3bd:  {label:'Sent back, no reply >3 BD', step:3, tip:'Draft was sent back to the merchant and they have not answered in 3 business days', next:'Nudge the merchant with the specific change needed and a reply-by date.'},
+  smdraft_3bd:   {label:'Team draft >3 BD', step:3, tip:'A draft our team created is still unsubmitted after 3 business days', next:'Finish and submit the draft, or cancel it if it is no longer needed.'},
+  cnb_5bd:       {label:'Completed, not billed >5 BD', step:5, tip:'Work is done but billing is not complete after 5 business days', next:'Confirm hours and units with ops and complete billing in the SP app.'},
+  due_soon:      {label:'Due today/tomorrow', step:false, p:'P3', tip:'SLA date is today or the next business day', next:'Check with ops that it will finish on time; warn the merchant now if not.'},
+  open_14d:      {label:'Open >14 days', step:false, p:'P3', tip:'Created more than 14 calendar days ago', next:'Confirm the project is still needed and moving; close it if not.'},
+  merch_draft:   {label:'Merchant draft >14 days', step:false, p:'P3', tip:'A merchant-created draft has sat for over 14 days', next:'Ask the merchant whether to proceed or cancel the draft.'},
+  legacy:        {label:'Legacy Asana SP', step:false, p:'P3', tip:'Tracked only in Asana, not in the Merchant App', next:'Move it into the Merchant App or close it in Asana when done.'},
+  sla_moved:     {label:'SLA moved 2+ times', step:false, p:'P3', tip:'The SLA date has been changed two or more times', next:'Agree one realistic date with ops and the merchant; escalate if it slips again.'},
+  dup_asana:     {label:'Duplicate Asana record', step:false, p:'P3', tip:'More than one record points to the same Asana task', next:'Keep one Asana task and complete the duplicates.'},
+  disp_done:     {label:'Disposition done, project open', step:false, p:'P3', inferred:true, tip:'Inferred: receiving started over 2 business days ago for a return-to-inventory project that is still open', next:'Check the units were received and complete the project.'},
+  disp_unmet:    {label:'Complete, disposition not met', step:false, p:'P3', inferred:true, tip:'Inferred: marked complete but no receiving was logged for a return-to-inventory project', next:'Confirm the units went back to inventory before billing.'},
+  possible_dup:  {label:'Possible Asana/app duplicate', step:false, p:'P3', inferred:true, tip:'Inferred: same account and name exist both in the Merchant App and as a legacy Asana SP', next:'Check both; close the Asana copy if the Merchant App project covers it.'},
+};
+function deriveSP(sp, dupInfo){
+  const tr=[]; const add=(code, over=0)=>tr.push({code, over});
+  const open = sp.skind!=='cnb'; const t=todayET(); const bd=sp.bdInStatus??0;
+  if(open && sp.sla && t>sp.sla) add('past_sla', bizDaysAfter(sp.sla));
+  if(sp.skind==='review' && bd>1) add('review_1bd', bd-1);
+  if(sp.skind==='await' && bd>1) add('await_1bd', bd-1);
+  if(sp.skind==='unable') add('unable', bd);
+  if(sp.skind==='sentback' && bd>3) add('sentback_3bd', bd-3);
+  if(sp.skind==='draft' && !sp.merchant && bd>3) add('smdraft_3bd', bd-3);
+  if(sp.skind==='cnb' && bd>5) add('cnb_5bd', bd-5);
+  if(open && sp.sla && (sp.sla===t || sp.sla===nextBizDay(t))) add('due_soon');
+  if(open && sp.ageDays>14) add('open_14d');
+  if(sp.skind==='draft' && sp.merchant && sp.ageDays>14) add('merch_draft');
+  if(sp.source==='Asana') add('legacy');
+  if(sp.slaChanges>=2) add('sla_moved');
+  if(dupInfo.dupAsana.has(sp.key)) add('dup_asana');
+  if(dupInfo.possible.has(sp.key)) add('possible_dup');
+  if(open && sp.disposition==='returned-to-inventory' && sp.stages.receiving && bizDaysSince(sp.stages.receiving)>2) add('disp_done');
+  if(sp.skind==='cnb' && sp.disposition==='returned-to-inventory' && !sp.stages.receiving) add('disp_unmet');
+  let pri='P0';
+  for(const x of tr){ const d=TRIG[x.code];
+    if(x.code==='past_sla') pri='P1';
+    else if(d.step!==false){ const p = x.over>=3 ? 'P1':'P2'; if(pri==='P0'||pri==='P3'||(pri==='P2'&&p==='P1')) pri=p; }
+    else if(pri==='P0') pri='P3';
+  }
+  if(sp.source==='Asana' && pri==='P1') pri='P2';
+  for(const x of tr){ const d=TRIG[x.code]; x.p = x.code==='past_sla' ? 'P1' : d.step!==false ? (x.over>=3?'P1':'P2') : 'P3'; if(sp.source==='Asana'&&x.p==='P1')x.p='P2'; }
+  tr.sort((a,b)=>a.p.localeCompare(b.p));
+  sp.triggers=tr; sp.pri=pri; sp.daysPast = open && sp.sla && t>sp.sla ? bizDaysAfter(sp.sla) : 0;
+  sp.overMax = Math.max(0,...tr.filter(x=>TRIG[x.code].step!==false).map(x=>x.over));
+}
+function dupScan(){
+  const dupAsana=new Set(), possible=new Set();
+  for(const [, list] of S.spsByAsana) if(list.length>1) list.forEach(s=>dupAsana.add(s.key));
+  const app = new Map(); for(const s of S.sps) if(s.source==='Merchant App') app.set(norm(s.account)+'|'+norm(s.number), s);
+  for(const s of S.sps) if(s.source==='Asana'){
+    const k=norm(s.account)+'|'+norm(s.number); const hit = app.get(k) || (s.uuid && S.spsByUuid.get(s.uuid));
+    if(hit){ possible.add(s.key); possible.add(hit.key); }
+  }
+  return {dupAsana, possible};
+}
+function owner(item){
+  const c=cfg(); const a=S.assign.get(item.key);
+  if(a && a.owner) return {name:a.owner, via:'assigned', label:'assigned here', verified:true};
+  if(item.t==='case') return {name:item.owner||null, via:'salesforce', label:'Salesforce owner', verified:true};
+  if(item.t==='notif') return {name:item.assignee||null, via:'asana', label:'Asana assignee', verified:true};
+  const acct=item.account;
+  if(c.accountOverrides[acct]) return {name:c.accountOverrides[acct], via:'account', label:'via account', verified:false};
+  const freq={}; for(const n of S.notifs) if(n.account===acct && n.assignee && liaison(n.assignee)) freq[n.assignee]=(freq[n.assignee]||0)+1;
+  const top=Object.entries(freq).sort((a,b)=>b[1]-a[1])[0];
+  if(top && routable(top[0])) return {name:top[0], via:'routing', label:'via routing', verified:false};
+  const w=c.warehouses[item.warehouse];
+  if(w){ if(w.primary && routable(w.primary)) return {name:w.primary, via:'warehouse', label:'via warehouse', verified:false};
+         if(w.backup && routable(w.backup)) return {name:w.backup, via:'warehouse', label:'via warehouse (backup — primary away)', verified:false}; }
+  return {name:null, via:'none', label:'no liaison', verified:false};
+}
+function caseLinks(){
+  const byCase=new Map(), bySp=new Map();
+  const link=(c,sp,how)=>{ if(!sp)return; byCase.set(c.number,{sp,how}); if(!bySp.has(sp.key))bySp.set(sp.key,[]); bySp.get(sp.key).push(c); };
+  const byNumber=new Map(); for(const s of S.sps){ byNumber.set(norm(s.number),s); }
+  for(const c of S.cases){
+    const man=S.links.get(c.number); if(man){ const sp=S.sps.find(s=>s.key===man.spKey); if(sp){link(c,sp,'manual');continue;} }
+    const u=appUuid(c.asanaField); if(u && S.spsByUuid.get(u)){ link(c,S.spsByUuid.get(u),'case Asana field (app link)'); continue; }
+    const g=asanaGid(c.asanaField); if(g && S.spsByAsana.get(g)){ link(c,S.spsByAsana.get(g)[0],'case Asana field'); continue; }
+    const s=byNumber.get(norm(c.subject)); if(s && norm(c.subject).length>3) link(c,s,'subject = SP name');
+  }
+  return {byCase, bySp};
+}
+function deriveCase(c){
+  const f=[]; const bh=bizHoursSince(c.created);
+  if((c.status==='New'||c.status==='Open') && bh>4) f.push({code:'new4h', label:`${c.status} >4 business hrs`, p:'P2'});
+  if(c.status==='Team Action Required'){ const last=toDate(c.lastHE); const idle = last ? (Date.now()-last)/864e5 : calDaysSince(c.created); if(idle>7) f.push({code:'sar7', label:'SAR 7+ days, no liaison activity', p:'P2'}); }
+  c.flags=f; c.outOfPolicy=f.length>0; c.pri=f.length?'P2':'P0';
+}
+function deriveNotif(n){
+  const ctx = n.uuid ? S.notifSpStatus.get(n.uuid) : null; const sp = n.uuid ? S.spsByUuid.get(n.uuid) : S.sps.find(s=>norm(s.account)===norm(n.account) && norm(s.number)===norm(n.spName));
+  n.sp=sp||null; n.spStatus = ctx ? ctx.status : (sp ? sp.rawStatus : null);
+  const st=String(n.spStatus||'').toLowerCase(); let rec='Needs action';
+  if(n.completed) rec='Done';
+  else if(n.kind==='template'){ const tp=S.templates.get(n.spName); n.tplStatus=tp?tp.status:null; if(tp && /active|approved/i.test(tp.status)) rec='Close: template approved'; }
+  else if(st==='complete'||st==='completed'||st==='completed, not billed') rec='Close: project complete';
+  else if(st==='cancelled') rec='Close: project cancelled';
+  else if(n.kind==='review' && st && st!=='pending-review') rec='Close: moved past review';
+  else if(!n.uuid && !sp) rec='Unmatched — check';
+  if(rec==='Needs action' && n.sp && S.links && n.sp.cases && n.sp.cases.some(c=>c.status!=='Resolved')) rec='Needs action (case still open)';
+  n.rec=rec; const past = (sp&&sp.daysPast>0) || (ctx&&ctx.sla&&todayET()>ctx.sla);
+  let p='P0';
+  if(!n.completed && rec.startsWith('Needs')){
+    if(n.kind==='qc'){ if(n.ageBH>8||past) p='P1'; else if(n.ageBH>4) p='P2'; else p='P3'; }
+    else { p = n.ageBH>8 ? 'P2' : 'P3'; }
+  }
+  if(!n.completed && rec.startsWith('Close')) p='P3';
+  n.pri=p; n.closeTask = rec.startsWith('Close');
+  n.dupOf = null;
+}
+let DERIVED = {};
+function derive(){
+  const dups=dupScan(); S.sps.forEach(s=>deriveSP(s,dups));
+  const L=caseLinks(); DERIVED.links=L;
+  for(const s of S.sps){ s.cases = L.bySp.get(s.key)||[]; s.own=owner(s); }
+  for(const c of S.cases){ deriveCase(c); c.own=owner(c); const l=L.byCase.get(c.number); c.sp=l?l.sp:null; c.linkHow=l?l.how:null; }
+  for(const n of S.notifs){ deriveNotif(n); n.own=owner(n); }
+  // duplicate sibling notifications (same SP + kind, still open)
+  const grp=new Map(); for(const n of S.notifs) if(!n.completed && (n.uuid||n.spName)){ const k=(n.uuid||norm(n.account+' '+n.spName))+'|'+n.kind; if(!grp.has(k))grp.set(k,[]); grp.get(k).push(n); }
+  for(const g of grp.values()) if(g.length>1){ g.sort((a,b)=>toDate(a.created)-toDate(b.created)); g.forEach(n=>n.siblings=g.filter(x=>x!==n)); }
+  DERIVED.workload = workload();
+}
+function workload(){
+  const c=cfg(); const rows=[];
+  for(const l of c.liaisons){ if(l.status==='departed') continue;
+    const sps=S.sps.filter(s=>s.own.name===l.name); const accounts=new Set(sps.map(s=>s.account));
+    const flags=sps.reduce((a,s)=>a+s.triggers.length,0); const cases=S.cases.filter(x=>x.own.name===l.name).length;
+    const appr=S.notifs.filter(n=>!n.completed && n.own.name===l.name).length;
+    const qc=S.notifs.filter(n=>n.kind==='qc'&&n.completed&&n.own.name===l.name).map(n=>n.ageBH).filter(x=>x!=null).sort((a,b)=>a-b);
+    const med = qc.length ? qc[Math.floor(qc.length/2)] : null;
+    rows.push({name:l.name, status:l.status, boardsOnly:l.boardsOnly, accounts:accounts.size, sps:sps.length, flags, cases, appr,
+      p1:sps.filter(s=>s.pri==='P1').length, p2:sps.filter(s=>s.pri==='P2').length, past:sps.filter(s=>s.daysPast>0).length, medQc:med,
+      score: accounts.size + sps.length + 0.5*flags + 0.5*cases});
+  }
+  const act=rows.filter(r=>r.status==='active'&&!r.boardsOnly); const avg = act.length ? act.reduce((a,r)=>a+r.score,0)/act.length : 0;
+  rows.forEach(r=>{ r.load = avg ? r.score/avg : 0; r.band = r.load>1.2?'Rebalance':r.load<0.8?'Has room':'OK'; });
+  return {rows, avg};
+}
+
+/* ============================ filters ============================ */
+const LS='lc.filters.v1';
+function loadFilters(){ try{ const f=JSON.parse(localStorage.getItem(LS)||'{}'); $('#fLiaison').dataset.want=f.l||''; $('#fWh').dataset.want=f.w||''; $('#fSrc').value=f.s||''; $('#fQ').value=f.q||''; $('#auto').value=f.a||'0'; }catch(e){} }
+function saveFilters(){ try{ localStorage.setItem(LS, JSON.stringify({l:$('#fLiaison').value,w:$('#fWh').value,s:$('#fSrc').value,q:$('#fQ').value,a:$('#auto').value})); }catch(e){} }
+function gfPass(it){
+  const l=$('#fLiaison').value, w=$('#fWh').value, s=$('#fSrc').value, q=norm($('#fQ').value);
+  if(l && (it.own&&it.own.name)!==l) return false;
+  if(w && it.warehouse!==w && !(it.sp && it.sp.warehouse===w)) return false;
+  if(s && it.t==='sp' && it.source!==s) return false;
+  if(q){ const hay=norm([it.account,it.number,it.desc,it.subject,it.spName,it.name,(it.cases||[]).map(c=>c.number).join(' ')].join(' ')); if(!hay.includes(q)) return false; }
+  return true;
+}
+function fillSelect(sel, values, allLabel){ const cur=sel.value||sel.dataset.want||''; sel.innerHTML=`<option value="">${esc(allLabel)}</option>`+values.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join(''); if(values.includes(cur)) sel.value=cur; delete sel.dataset.want; }
+
+/* ============================ render: shared bits ============================ */
+const priTag = p => `<span class="pri ${p}" data-tip="${p==='P1'?'P1: past SLA or 3+ business days over a liaison step':p==='P2'?'P2: over a liaison step':p==='P3'?'P3: watch':'No trigger'}">${p==='P0'?'—':p}</span>`;
+function ownCell(o){ if(!o||!o.name) return `<span class="muted">No liaison</span>`; const l=liaison(o.name); const away = l && l.status!=='active' ? `<span class="tag" style="color:var(--p1)">${esc(l.status==='leave'?'on leave':l.status)}</span>` : '';
+  return `${esc(o.name)}${away}<div class="small muted">${esc(o.label)}<span class="tag ${o.verified?'v':''}">${o.verified?'verified':'inferred'}</span></div>`; }
+function links(it){
+  const a = it.appUrl ? `<a href="${esc(it.appUrl)}" target="_blank" rel="noopener" data-pv="app" data-k="${esc(it.key)}">App</a>` : `<span>App</span>`;
+  const cs = (it.cases||[]); const c = cs.length ? cs.map(c=>`<a href="${esc(c.url)}" target="_blank" rel="noopener" data-pv="case" data-id="${esc(c.id)}">${esc(c.number)}</a>`).join('') : `<span>Case</span>`;
+  const g = it.asanaUrl ? `<a href="${esc(it.asanaUrl)}" target="_blank" rel="noopener" data-pv="asana" data-gid="${esc(it.asanaGid)}">Asana</a>` : `<span>Asana</span>`;
+  return `<div class="lk">${a}${c}${g}</div>`;
+}
+const slaCell = sp => sp.sla ? `${shortDate(sp.sla)}${sp.daysPast>0?`<div class="small" style="color:var(--p1)">${sp.daysPast} BD late</div>`:''}${sp.slaChanges>=1?`<div class="small muted">moved ${sp.slaChanges}×</div>`:''}` : '<span class="muted">—</span>';
+const trgCell = (sp, withNext=true) => sp.triggers.length ? sp.triggers.map(x=>{const d=TRIG[x.code];return `<span class="trg ${x.p}"><span class="tl" data-tip="${esc(d.tip)}">${esc(d.label)}${x.over?` · ${x.over} BD over`:''}</span>${d.inferred?'<span class="tag">inferred</span>':''}${withNext?`<br><span class="ns">${esc(d.next)}</span>`:''}</span>`}).join('') : '<span class="muted small">Nothing firing</span>';
+
+/* ============================ render: summary ============================ */
+function renderSummary(){
+  const sps=S.sps.filter(gfPass), cases=S.cases.filter(gfPass), nts=S.notifs.filter(n=>!n.completed).filter(gfPass);
+  const k=[
+    ['Open SPs', sps.length, '', 'queue', ''],
+    ['P1', sps.filter(s=>s.pri==='P1').length, 'p1', 'queue', 'P1'],
+    ['P2', sps.filter(s=>s.pri==='P2').length, 'p2', 'queue', 'P2'],
+    ['Past SLA', sps.filter(s=>s.daysPast>0).length, 'p1', 'queue', 'trig:past_sla'],
+    ['Review / order >1 BD', sps.filter(s=>s.triggers.some(x=>x.code==='review_1bd'||x.code==='await_1bd')).length, 'p2', 'queue', 'trig:review_1bd'],
+    ['Unable to Submit', sps.filter(s=>s.skind==='unable').length, 'p2', 'queue', 'trig:unable'],
+    ['Cases out of policy', cases.filter(c=>c.outOfPolicy).length, 'p2', 'cases', 'oop'],
+  ];
+  $('#kpis').innerHTML = k.map(([l,v,c,tab,f])=>`<button class="kpi ${c}" data-go="${tab}" data-f="${esc(f)}" data-tip="Open ${esc(l)} in ${tab==='queue'?'the SP Queue':'Cases'}"><div class="v">${fmtN(v)}</div><div class="l">${esc(l)}</div></button>`).join('');
+  const noL=sps.filter(s=>!s.own.name).length, leave=sps.filter(s=>s.own.name && liaison(s.own.name) && liaison(s.own.name).status==='leave').length,
+        dep=sps.filter(s=>s.own.name && (!liaison(s.own.name) || liaison(s.own.name).status==='departed')).length, un=nts.filter(n=>!n.assignee).length;
+  const g=[[noL,'SPs with no liaison','none'],[leave,'SPs owned by someone on leave','leave'],[dep,'SPs owned by someone departed or not on the roster','dep'],[un,'Unassigned notifications','unassigned']].filter(x=>x[0]>0);
+  $('#gaps').innerHTML = g.length ? g.map(([n,l,f])=>`<button class="gap" data-gap="${f}" data-tip="Open these items"><b>${n}</b>${esc(l)}</button>`).join('') : '<span class="muted small">No gaps — every item has someone who can act on it.</span>';
+  const W=DERIVED.workload; const lf=$('#fLiaison').value;
+  $('#score').innerHTML = `<thead><tr><th data-tip="Liaison on the roster">Liaison</th><th class="r" data-tip="Open SPs they own">Open</th><th class="r" data-tip="P1 SPs">P1</th><th class="r" data-tip="P2 SPs">P2</th><th class="r" data-tip="SPs past their SLA">Past SLA</th><th class="r" data-tip="Open approval notifications assigned to them">Approvals</th><th class="r" data-tip="Median business hours from QC notification to task completion, last 14 days">Median QC</th><th class="r" data-tip="Open Salesforce cases they own">Cases</th><th class="r" data-tip="Workload score versus the team average">Load</th></tr></thead><tbody>`+
+    W.rows.filter(r=>!lf||r.name===lf).map(r=>`<tr><td><button class="ib" style="border:0;background:none;font-weight:700;text-align:start;padding:0" data-fl="${esc(r.name)}">${esc(r.name)}</button>${r.status!=='active'?`<span class="tag">${esc(r.status)}</span>`:''}${r.boardsOnly?'<span class="tag">boards only</span>':''}</td><td class="r">${r.sps}</td><td class="r" style="color:var(--p1)">${r.p1||''}</td><td class="r" style="color:var(--p2)">${r.p2||''}</td><td class="r">${r.past||''}</td><td class="r">${r.appr||''}</td><td class="r">${r.medQc==null?'—':r.medQc.toFixed(1)+'h'}</td><td class="r">${r.cases}</td><td class="r">${Math.round(r.load*100)}%</td></tr>`).join('')+'</tbody>';
+  const cnt={}; for(const s of sps) for(const x of s.triggers) cnt[x.code]=(cnt[x.code]||0)+1;
+  const ent=Object.entries(cnt).sort((a,b)=>b[1]-a[1]); const mx=Math.max(1,...ent.map(e=>e[1]));
+  $('#firing').innerHTML = ent.length ? ent.map(([c,n])=>{const col = TRIG[c].p==='P1'||c==='past_sla'?'var(--p1)':TRIG[c].step!==false?'var(--p2)':'var(--p3)';return `<div class="row" data-trig="${c}" data-tip="${esc(TRIG[c].tip)}"><span class="small">${esc(TRIG[c].label)}</span><div class="track"><div class="fill" style="width:${(n/mx*100).toFixed(1)}%;background:${col}"></div></div><span class="n">${n}</span></div>`}).join('') : '<div class="empty">Nothing firing.</div>';
+  const wh={}; for(const s of sps){ const w=wh[s.warehouse]=wh[s.warehouse]||{n:0,p1:0,p2:0,past:0}; w.n++; if(s.pri==='P1')w.p1++; if(s.pri==='P2')w.p2++; if(s.daysPast>0)w.past++; }
+  const c=cfg();
+  $('#byWh').innerHTML = `<thead><tr><th>Warehouse</th><th class="r">Open</th><th class="r">P1</th><th class="r">P2</th><th class="r">Past SLA</th><th data-tip="Primary liaison from Setup">Primary</th><th data-tip="Covers when the primary is away">Backup</th></tr></thead><tbody>`+
+    Object.entries(wh).sort((a,b)=>b[1].n-a[1].n).map(([n,w])=>{const cv=c.warehouses[n]||{};return `<tr><td><button class="ib" style="border:0;background:none;font-weight:700;padding:0" data-fw="${esc(n)}">${esc(n)}</button></td><td class="r">${w.n}</td><td class="r" style="color:var(--p1)">${w.p1||''}</td><td class="r" style="color:var(--p2)">${w.p2||''}</td><td class="r">${w.past||''}</td><td>${esc(cv.primary||'—')}${cv.guess?'<span class="tag">starting guess</span>':''}</td><td>${esc(cv.backup||'—')}</td></tr>`}).join('')+'</tbody>';
+  $('#sumNote').textContent = S.loadedAt ? `As of ${S.loadedAt.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:CONFIG.tz})} ET · business days are Mon–Fri, Eastern time` : '';
+}
+
+/* ============================ render: queue ============================ */
+const Q = {trig:'', gap:''};
+function renderQueue(){
+  const st=[...new Set(S.sps.map(s=>s.status))].sort(), ty=[...new Set(S.sps.map(s=>s.type))].sort();
+  fillSelect($('#qStatus'), st, 'Any status'); fillSelect($('#qType'), ty, 'Any type');
+  let rows=S.sps.filter(gfPass);
+  const v=id=>$(id).value;
+  if(v('#qPri')) rows=rows.filter(s=>s.pri===v('#qPri'));
+  if(v('#qStatus')) rows=rows.filter(s=>s.status===v('#qStatus'));
+  if(v('#qType')) rows=rows.filter(s=>s.type===v('#qType'));
+  if(v('#qOwner')) rows=rows.filter(s=>s.own.via===v('#qOwner'));
+  if(v('#qCase')) rows=rows.filter(s=>(s.cases.length>0)===(v('#qCase')==='y'));
+  if(v('#qAsana')) rows=rows.filter(s=>(!!s.asanaUrl)===(v('#qAsana')==='y'));
+  if(v('#qAge')) rows=rows.filter(s=>s.ageDays>+v('#qAge'));
+  if(v('#qLate')!=='') rows=rows.filter(s=>s.daysPast>0 && s.daysPast>=+v('#qLate'));
+  if(Q.gap==='none') rows=rows.filter(s=>!s.own.name);
+  if(Q.gap==='leave') rows=rows.filter(s=>s.own.name&&liaison(s.own.name)&&liaison(s.own.name).status==='leave');
+  if(Q.gap==='dep') rows=rows.filter(s=>s.own.name&&(!liaison(s.own.name)||liaison(s.own.name).status==='departed'));
+  const cnt={}; for(const s of rows) for(const x of s.triggers) cnt[x.code]=(cnt[x.code]||0)+1;
+  $('#qChips').innerHTML = `<button class="chip" aria-pressed="${!Q.trig}" data-qt="" data-tip="Show every trigger">All triggers</button>`+Object.keys(TRIG).filter(c=>cnt[c]).map(c=>`<button class="chip" aria-pressed="${Q.trig===c}" data-qt="${c}" data-tip="${esc(TRIG[c].tip)}">${esc(TRIG[c].label)} <b>${cnt[c]}</b></button>`).join('')+(Q.gap?`<button class="chip" aria-pressed="true" data-cleargap="1" data-tip="Clear the coverage-gap filter">Gap: ${esc(Q.gap)} ✕</button>`:'');
+  if(Q.trig) rows=rows.filter(s=>s.triggers.some(x=>x.code===Q.trig));
+  const so=v('#qSort'); const pr={P1:0,P2:1,P3:2,P0:3};
+  rows.sort(so==='sla'?(a,b)=>String(a.sla||'9').localeCompare(String(b.sla||'9')):so==='age'?(a,b)=>toDate(a.created)-toDate(b.created):so==='acct'?(a,b)=>a.account.localeCompare(b.account):(a,b)=>pr[a.pri]-pr[b.pri]||b.daysPast-a.daysPast||b.overMax-a.overMax);
+  $('#qCount').textContent=`${rows.length} of ${S.sps.length} open SPs`;
+  $('#nQueue').textContent = S.sps.filter(s=>s.pri==='P1'||s.pri==='P2').length;
+  const shown=rows.slice(0,400);
+  $('#qTable').innerHTML = rows.length ? `<thead><tr><th><input type="checkbox" id="qAll" aria-label="Select all shown" data-tip="Select every row shown"></th><th data-tip="Priority">Pri</th><th data-tip="SP number and description">SP</th><th data-tip="Merchant account and warehouse">Account / warehouse</th><th data-tip="Status and business days in it">Status</th><th data-tip="Completion action: shipped or returned to inventory">Disposition</th><th class="r" data-tip="Calendar days since created">Age</th><th data-tip="SLA date, business days late, and how often it moved">SLA</th><th data-tip="What is firing and the next step">Triggers · next step</th><th data-tip="Who owns it and how that was decided">Liaison</th><th data-tip="Hover for the latest activity">Links</th><th></th></tr></thead><tbody>`+
+    shown.map(s=>`<tr class="${S.sel.has(s.key)?'sel':''}"><td><input type="checkbox" data-sel="${esc(s.key)}" ${S.sel.has(s.key)?'checked':''} aria-label="Select ${esc(s.number)}"></td><td>${priTag(s.pri)}</td><td><div class="nm">${esc(s.number)}</div><div class="small muted">${esc(s.type)} · ${esc(s.source)}${s.desc?` · ${esc(s.desc.slice(0,60))}`:''}</div></td><td><div class="acct">${esc(s.account)}</div><div class="small muted">${esc(s.warehouse)}</div></td><td>${esc(s.status)}${s.statusInferred?'<span class="tag">inferred</span>':''}<div class="small muted">${s.bdInStatus==null?'':s.bdInStatus+' BD in status'}</div></td><td class="small">${esc(s.disposition||'—')}</td><td class="r">${s.ageDays??'—'}d</td><td>${slaCell(s)}</td><td style="min-width:240px">${trgCell(s)}</td><td>${ownCell(s.own)}</td><td>${links(s)}</td><td><button class="ib" data-menu="${esc(s.key)}" aria-label="Actions for ${esc(s.number)}" data-tip="Assign, nudge, escalate, resolve, link a case">⋯</button></td></tr>`).join('')+'</tbody>'+(rows.length>400?`<caption class="small muted" style="caption-side:bottom;padding:8px">Showing the first 400 — narrow the filters to see the rest.</caption>`:'')
+    : `<tbody><tr><td class="empty">${S.loadedAt?'No SPs match these filters.':'Loading…'}</td></tr></tbody>`;
+  renderBulk();
+}
+function renderBulk(){ const n=S.sel.size; $('#bulk').classList.toggle('show', n>0); $('#bulkN').textContent=`${n} selected`; }
+
+/* ============================ render: approvals ============================ */
+let A_REC='needs';
+function renderApprovals(){
+  let rows=S.notifs.filter(gfPass);
+  const groups={needs:r=>r.rec.startsWith('Needs'), close:r=>r.rec.startsWith('Close'), unmatched:r=>r.rec.startsWith('Unmatched'), done:r=>r.completed, all:()=>true};
+  const recs=[...new Set(rows.map(r=>r.rec))];
+  const cnt=k=>rows.filter(groups[k]||(r=>r.rec===k)).length;
+  $('#aChips').innerHTML=[['needs','Needs action'],['close','Close the task'],['unmatched','Unmatched'],['done','Done (14 days)'],['all','All']].map(([k,l])=>`<button class="chip" data-ar="${k}" aria-pressed="${A_REC===k}" data-tip="${esc(l)}">${esc(l)} <b>${cnt(k)}</b></button>`).join('')+recs.filter(r=>r.startsWith('Close:')||r.includes('case')).map(r=>`<button class="chip" data-ar="${esc(r)}" aria-pressed="${A_REC===r}" data-tip="Only: ${esc(r)}">${esc(r)} <b>${cnt(r)}</b></button>`).join('');
+  rows=rows.filter(groups[A_REC]||(r=>r.rec===A_REC));
+  const pr={P1:0,P2:1,P3:2,P0:3}; rows.sort((a,b)=>pr[a.pri]-pr[b.pri]||b.ageBH-a.ageBH);
+  $('#nAppr').textContent=S.notifs.filter(n=>!n.completed&&n.rec.startsWith('Needs')).length;
+  $('#aTable').innerHTML = rows.length?`<thead><tr><th>Pri</th><th data-tip="QC approval, review request or assembly template">Kind</th><th>Account / SP</th><th class="r" data-tip="Business hours since the notification (9–5 ET)">Age</th><th data-tip="Project status now, from the projects database">SP status</th><th data-tip="What to do with this notification">Recommendation</th><th>Assignee</th><th>Links</th><th></th></tr></thead><tbody>`+
+    rows.map(n=>`<tr><td>${priTag(n.pri)}</td><td>${esc({qc:'QC approval'+(n.qcType?` (${n.qcType})`:''),review:'Review request',template:'Template',other:'Other'}[n.kind])}</td><td><div class="acct">${esc(n.account)}</div><div class="small nm">${esc(n.spName||n.name)}</div>${n.siblings?`<div class="small" style="color:var(--p2)">${n.siblings.length} duplicate task(s)</div>`:''}</td><td class="r">${n.ageBH==null?'—':n.ageBH<10?n.ageBH.toFixed(1)+'h':Math.round(n.ageBH)+'h'}</td><td class="small">${esc(n.spStatus||n.tplStatus||'—')}${n.kind==='template'&&n.tplStatus?'<span class="tag v">templates</span>':''}</td><td class="small"><b>${esc(n.rec)}</b></td><td>${ownCell(n.own)}</td><td><div class="lk">${n.appUrl?`<a href="${esc(n.appUrl)}" target="_blank" rel="noopener">App</a>`:'<span>App</span>'}<a href="${esc(n.url)}" target="_blank" rel="noopener" data-pv="asana" data-gid="${esc(n.gid)}">Asana</a></div></td><td><button class="ib" data-menu="${esc(n.key)}" aria-label="Actions">⋯</button></td></tr>`).join('')+'</tbody>':`<tbody><tr><td class="empty">${S.loadedAt?'Nothing here.':'Loading…'}</td></tr></tbody>`;
+}
+
+/* ============================ render: asana tracker ============================ */
+function renderAsana(){
+  const rows=S.sps.filter(s=>s.source==='Asana'||s.triggers.some(x=>x.code==='dup_asana'||x.code==='possible_dup')).filter(gfPass);
+  $('#nAsana').textContent=S.sps.filter(s=>s.source==='Asana').length;
+  $('#asTable').innerHTML = rows.length?`<thead><tr><th>Pri</th><th>SP</th><th>Account / warehouse</th><th>Source</th><th>Status</th><th class="r">Age</th><th>SLA</th><th>Flags</th><th>Liaison</th><th>Links</th><th></th></tr></thead><tbody>`+
+    rows.map(s=>`<tr><td>${priTag(s.pri)}</td><td class="nm">${esc(s.number)}</td><td><div class="acct">${esc(s.account)}</div><div class="small muted">${esc(s.warehouse)}</div></td><td>${esc(s.source)}</td><td class="small">${esc(s.status)}</td><td class="r">${s.ageDays??'—'}d</td><td>${slaCell(s)}</td><td style="min-width:200px">${trgCell(s,false)}</td><td>${ownCell(s.own)}</td><td>${links(s)}</td><td><button class="ib" data-menu="${esc(s.key)}" aria-label="Actions">⋯</button></td></tr>`).join('')+'</tbody>':`<tbody><tr><td class="empty">${S.loadedAt?'No legacy or duplicate records.':'Loading…'}</td></tr></tbody>`;
+}
+
+/* ============================ escalations ============================ */
+const STEPS=['Liaison','Liaison Manager','Warehouse manager','GM'];
+function priorStep(key){ const t=S.trail.get(key); if(!t||!t.events) return -1; return Math.max(-1,...t.events.filter(e=>e.kind==='escalate').map(e=>e.step??0)); }
+function escStep(it){
+  const late = it.t==='sp' ? Math.max(it.daysPast||0, it.overMax||0) : it.t==='notif' ? Math.floor((it.ageBH||0)/8) : Math.floor((bizHoursSince(it.lastHE||it.created)||0)/8);
+  const byDays = late>=7?3:late>=4?2:late>=2?1:0; const prior=priorStep(it.key);
+  return {late, step:Math.min(3, Math.max(byDays, prior+1)), prior};
+}
+function rolePerson(step, it){
+  const c=cfg(); const wh = it.warehouse || (it.sp&&it.sp.warehouse); const w=c.warehouses[wh]||{};
+  if(step===0){ const n=it.own&&it.own.name; return {name:n||'', slack:n&&c.people[n]?c.people[n].slack:''}; }
+  if(step===1) return c.roles.liaisonManager||{name:'',slack:''};
+  if(step===2) return w.manager||{name:'',slack:''};
+  return w.gm||{name:'',slack:''};
+}
+function renderEscalations(){
+  const items=[...S.sps.filter(s=>s.pri==='P1'||s.pri==='P2'), ...S.notifs.filter(n=>n.pri==='P1'), ...S.cases.filter(c=>c.outOfPolicy)].filter(gfPass);
+  const groups=[[],[],[],[]];
+  for(const it of items){ const e=escStep(it); it.esc=e; groups[e.step].push(it); }
+  const moved=S.sps.filter(s=>s.slaChanges>=2).filter(gfPass);
+  $('#nEsc').textContent=groups[1].length+groups[2].length+groups[3].length;
+  const row=it=>{const name=it.t==='sp'?it.number:it.t==='case'?`Case ${it.number}`:(it.spName||it.name); const why=it.t==='sp'?(it.triggers[0]?TRIG[it.triggers[0].code].label:''):it.t==='case'?it.flags.map(f=>f.label).join(', '):'QC/review approval waiting'; const rp=rolePerson(it.esc.step,it);
+    return `<tr><td>${priTag(it.pri)}</td><td><div class="nm">${esc(name)}</div><div class="small muted">${esc(it.account)}</div></td><td class="small">${esc(why)}</td><td class="r">${it.esc.late} BD</td><td class="small">${it.esc.prior>=0?esc(STEPS[it.esc.prior]):'—'}</td><td>${esc(rp.name||'— set in Setup')}${rp.slack?'':'<span class="tag">no Slack ID</span>'}</td><td>${ownCell(it.own)}</td><td><button class="ib" data-act="escalate" data-k="${esc(it.key)}" data-tip="Escalate to ${esc(STEPS[it.esc.step])}">Escalate</button></td></tr>`;};
+  const head=`<thead><tr><th>Pri</th><th>Item</th><th>Why</th><th class="r" data-tip="Business days late or over the step">Late</th><th data-tip="Highest step already escalated to">Last escalated</th><th data-tip="Who this step goes to">Send to</th><th>Owner</th><th></th></tr></thead>`;
+  $('#escGroups').innerHTML = STEPS.map((s,i)=>`<div class="card" style="padding:0"><div class="sect-h" style="margin:12px 14px 4px"><h3>${i+1}. ${esc(s)}</h3><span class="muted small">${['0–1 business days late: the owner acts','2–3 business days late or already raised once','4–6 business days late','7+ business days late'][i]} · ${groups[i].length}</span></div><div class="scroll"><table class="t">${groups[i].length?head+'<tbody>'+groups[i].map(row).join('')+'</tbody>':'<tbody><tr><td class="empty">None.</td></tr></tbody>'}</table></div></div>`).join('')+
+   `<div class="card" style="padding:0"><div class="sect-h" style="margin:12px 14px 4px"><h3>SLA moved 2+ times</h3><span class="muted small">${moved.length}</span></div><div class="scroll"><table class="t">${moved.length?`<thead><tr><th>Pri</th><th>SP</th><th>Account</th><th>Original SLA</th><th>SLA now</th><th class="r">Moves</th><th>Owner</th></tr></thead><tbody>`+moved.map(s=>`<tr><td>${priTag(s.pri)}</td><td class="nm">${esc(s.number)}</td><td>${esc(s.account)}</td><td>${shortDate(s.origSla)}</td><td>${slaCell(s)}</td><td class="r">${s.slaChanges}</td><td>${ownCell(s.own)}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="empty">None.</td></tr></tbody>'}</table></div></div>`;
+}
+
+/* ============================ cases ============================ */
+let C_F='all';
+function renderCases(){
+  let rows=S.cases.filter(gfPass);
+  const F={all:()=>true, oop:c=>c.outOfPolicy, new4h:c=>c.flags.some(f=>f.code==='new4h'), sar7:c=>c.flags.some(f=>f.code==='sar7'), car:c=>c.status==='Client Action Required', cust:c=>c.lastByCust, linked:c=>!!c.sp, unlinked:c=>!c.sp};
+  const L=[['all','All','Every open case'],['oop','Out of policy','Either policy rule broken'],['new4h','New/Open >4 BH','New or Open for more than 4 business hours'],['sar7','SAR 7+ d idle','Team Action Required with no liaison activity for 7+ days'],['car','Client Action Required','Waiting on the merchant'],['cust','Customer spoke last','Last activity was the customer'],['linked','Linked to SP','Matched to an open SP'],['unlinked','Not linked','No SP found — link one from the ⋯ menu']];
+  $('#cChips').innerHTML=L.map(([k,l,t])=>`<button class="chip" data-cf="${k}" aria-pressed="${C_F===k}" data-tip="${esc(t)}">${esc(l)} <b>${rows.filter(F[k]).length}</b></button>`).join('');
+  rows=rows.filter(F[C_F]); rows.sort((a,b)=>(b.outOfPolicy-a.outOfPolicy)||toDate(a.created)-toDate(b.created));
+  $('#nCases').textContent=S.cases.filter(c=>c.outOfPolicy).length;
+  $('#cTable').innerHTML = rows.length?`<thead><tr><th>Pri</th><th>Case</th><th>Account / subject</th><th>Status</th><th data-tip="Policy breaks">Flags</th><th data-tip="Last liaison (HE) activity">Last liaison</th><th data-tip="Last customer activity">Last customer</th><th data-tip="Open SP this case is linked to, and how">SP</th><th>Owner</th><th></th></tr></thead><tbody>`+
+    rows.map(c=>`<tr><td>${priTag(c.pri)}</td><td><a href="${esc(c.url)}" target="_blank" rel="noopener" data-pv="case" data-id="${esc(c.id)}">${esc(c.number)}</a></td><td><div class="acct">${esc(c.account)}</div><div class="small">${esc(c.subject.slice(0,90))}</div></td><td class="small">${esc(c.status)}${c.sub?`<div class="muted">${esc(c.sub)}</div>`:''}</td><td class="small" style="color:var(--p2)">${c.flags.map(f=>esc(f.label)).join('<br>')||'<span class="muted">—</span>'}</td><td class="small">${ago(c.lastHE)}</td><td class="small">${ago(c.lastCust)}${c.lastByCust?'<span class="tag">last</span>':''}</td><td class="small">${c.sp?`${esc(c.sp.number)}<div class="muted">${esc(c.linkHow)}${c.linkHow==='manual'?'':'<span class="tag">matched</span>'}</div>`:'<span class="muted">—</span>'}</td><td>${ownCell(c.own)}</td><td><button class="ib" data-menu="${esc(c.key)}" aria-label="Actions">⋯</button></td></tr>`).join('')+'</tbody>':`<tbody><tr><td class="empty">${S.loadedAt?'No cases match.':'Loading…'}</td></tr></tbody>`;
+}
+
+/* ============================ workload ============================ */
+function renderWorkload(){
+  const W=DERIVED.workload;
+  $('#wlTable').innerHTML=`<thead><tr><th>Liaison</th><th class="r" data-tip="Distinct accounts with open SPs">Accounts</th><th class="r" data-tip="Open SPs owned">Active SPs</th><th class="r" data-tip="Triggers firing on their SPs (0.5 each)">Flags</th><th class="r" data-tip="Open cases owned (0.5 each)">Cases</th><th class="r">Score</th><th class="r" data-tip="Score versus team average">Load</th><th data-tip="Over 120%: rebalance. Under 80%: has room.">Status</th></tr></thead><tbody>`+
+    W.rows.map(r=>`<tr><td>${esc(r.name)}${r.status!=='active'?`<span class="tag">${esc(r.status)}</span>`:''}${r.boardsOnly?'<span class="tag">boards only</span>':''}</td><td class="r">${r.accounts}</td><td class="r">${r.sps}</td><td class="r">${r.flags}</td><td class="r">${r.cases}</td><td class="r">${r.score.toFixed(1)}</td><td class="r">${Math.round(r.load*100)}%</td><td><span class="pri ${r.band==='Rebalance'?'P1':r.band==='Has room'?'P3':'P0'}" style="min-width:80px">${esc(r.band)}</span></td></tr>`).join('')+`</tbody><caption class="small muted" style="caption-side:bottom;padding:8px">Team average score ${W.avg.toFixed(1)} (active liaisons, excluding boards-only)</caption>`;
+  const un=[...S.sps.filter(s=>!s.own.name), ...S.notifs.filter(n=>!n.completed&&!n.assignee)];
+  const recs=un.map(it=>({it, to:suggestOwner(it)}));
+  $('#recTable').innerHTML = recs.length?`<thead><tr><th>Item</th><th>Account / warehouse</th><th>Suggested liaison</th><th data-tip="Why this person">Reason</th><th></th></tr></thead><tbody>`+recs.map(({it,to})=>`<tr><td class="nm">${esc(it.t==='sp'?it.number:it.spName||it.name)}</td><td>${esc(it.account)}<div class="small muted">${esc(it.warehouse||(it.sp&&it.sp.warehouse)||'')}</div></td><td>${esc(to.name||'—')}</td><td class="small">${esc(to.why)}</td><td>${to.name?`<button class="ib" data-act="assign" data-k="${esc(it.key)}" data-to="${esc(to.name)}">Assign</button>`:''}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="empty">Everything has an owner.</td></tr></tbody>';
+}
+function suggestOwner(it){
+  const W=DERIVED.workload.rows.filter(r=>routable(r.name)); const wh=it.warehouse||(it.sp&&it.sp.warehouse); const w=cfg().warehouses[wh]||{};
+  const cover=[w.primary,w.backup].filter(n=>n&&routable(n)); const pool=cover.length?W.filter(r=>cover.includes(r.name)):W;
+  const best=pool.sort((a,b)=>a.load-b.load)[0]; if(!best) return {name:null, why:'No active liaison on the roster'};
+  return {name:best.name, why: cover.length?`Covers ${wh}; load ${Math.round(best.load*100)}%`:`Lowest load on the team (${Math.round(best.load*100)}%)`};
+}
+
+/* ============================ nudges ============================ */
+let NZ_SEL=null; const NZ_T={due:true,next:true,links:true,legacy:false,close:true};
+function nzItems(name){
+  const sps=S.sps.filter(s=>s.own.name===name && (NZ_T.legacy||s.source!=='Asana'));
+  const past=sps.filter(s=>s.daysPast>0);
+  const liaisonT=sps.filter(s=>s.daysPast===0 && s.triggers.some(x=>TRIG[x.code].step!==false));
+  const due=NZ_T.due?sps.filter(s=>s.daysPast===0 && s.triggers.some(x=>x.code==='due_soon')):[];
+  const nts=S.notifs.filter(n=>!n.completed && n.own.name===name);
+  const qc=nts.filter(n=>n.kind==='qc'&&!n.closeTask), rev=nts.filter(n=>n.kind!=='qc'&&!n.closeTask);
+  const cases=S.cases.filter(c=>c.own.name===name && c.outOfPolicy);
+  const close=NZ_T.close?nts.filter(n=>n.closeTask):[];
+  return {past, liaisonT, due, qc, rev, cases, close};
+}
+function nzKeys(g){ return Object.values(g).flat().map(x=>x.key); }
+function nzText(name){
+  const g=nzItems(name); const L=NZ_T.links, N=NZ_T.next; const lines=[];
+  const open=$('#nzOpen').value.replace('{first}',first(name)).replace('{date}',new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:CONFIG.tz}));
+  lines.push(open);
+  const prev=S.dm.get(keyId(name)); if(prev && prev.keys){ const now=new Set(nzKeys(g)), was=new Set(prev.keys); const cleared=[...was].filter(k=>!now.has(k)).length, still=[...was].filter(k=>now.has(k)).length, nw=[...now].filter(k=>!was.has(k)).length; lines.push(`_Since last note: ${cleared} cleared, ${still} still open, ${nw} new._`); }
+  const spLine=s=>{const t=s.triggers[0]?TRIG[s.triggers[0].code]:null; let l=`• **${s.account}** – ${s.number} (${s.status}${s.daysPast?`, ${s.daysPast} BD past SLA`:s.overMax?`, ${s.overMax} BD over`:''})`; if(L){const ls=[s.appUrl&&`[App](${s.appUrl})`,s.asanaUrl&&`[Asana](${s.asanaUrl})`,...s.cases.map(c=>`[${c.number}](${c.url})`)].filter(Boolean); if(ls.length) l+=' '+ls.join(' · ');} if(N&&t) l+=`\n   ↳ ${t.next}`; return l;};
+  const ntLine=n=>{let l=`• **${n.account}** – ${n.spName||n.name} (${Math.round(n.ageBH||0)} business hrs)`; if(L) l+=` [Asana](${n.url})`; if(N) l+= n.closeTask?`\n   ↳ ${n.rec} — complete the Asana task.`:`\n   ↳ Approve or send back in the Merchant App, then complete the task.`; return l;};
+  const csLine=c=>{let l=`• **${c.account}** – Case ${c.number}: ${c.subject.slice(0,70)} (${c.flags.map(f=>f.label).join(', ')})`; if(L) l+=` [Open](${c.url})`; if(N) l+= c.flags.some(f=>f.code==='new4h')?`\n   ↳ Reply to the merchant and set the right status.`:`\n   ↳ Post an update in the case and chase ops in Asana.`; return l;};
+  const sec=(title,arr,fn)=>{ if(arr.length){ lines.push('',`**${title} (${arr.length})**`, ...arr.map(fn)); } };
+  sec('Past SLA',g.past,spLine); sec('Liaison triggers',g.liaisonT,spLine); sec('Due today/tomorrow',g.due,spLine); sec('QC approvals',g.qc,ntLine); sec('Review requests',g.rev,ntLine); sec('Cases past policy',g.cases,csLine); sec('Ready to close',g.close,ntLine);
+  if(lines.length<=2) lines.push('','Nothing needs you right now.');
+  const text=lines.join('\n'); const parts=[]; let cur='';
+  for(const ln of text.split('\n')){ if((cur+'\n'+ln).length>4400 && cur){ parts.push(cur); cur=ln; } else cur = cur?cur+'\n'+ln:ln; }
+  if(cur) parts.push(cur);
+  return {parts, keys:nzKeys(g), count:nzKeys(g).length};
+}
+function renderNudges(){
+  const names=cfg().liaisons.filter(l=>l.status==='active').map(l=>l.name);
+  if(!NZ_SEL||!names.includes(NZ_SEL)) NZ_SEL=names[0];
+  $('#nzList').innerHTML=names.map(n=>{const t=nzText(n);const sl=cfg().people[n]&&cfg().people[n].slack;return `<button data-nz="${esc(n)}" aria-current="${n===NZ_SEL}"><span>${esc(n)}${sl?'':'<span class="tag">no Slack ID</span>'}</span><span class="pri ${t.count?'P2':'P0'}">${t.count}</span></button>`}).join('');
+  if(!NZ_SEL){ $('#nzPreview').innerHTML='<div class="empty">No active liaisons.</div>'; return; }
+  const t=nzText(NZ_SEL); const sl=cfg().people[NZ_SEL]&&cfg().people[NZ_SEL].slack;
+  $('#nzPreview').innerHTML=`<div class="sect-h" style="margin-top:0"><h3>DM to ${esc(NZ_SEL)}</h3><span class="muted small">${t.parts.length} message${t.parts.length>1?'s':''} · split near 4,400 characters</span></div>`+t.parts.map((p,i)=>`${t.parts.length>1?`<div class="part">Message ${i+1} of ${t.parts.length}</div>`:''}<div class="slack"><div class="who">Liaison Console</div>${slackPreview(p)}</div>`).join('')+
+    `<div class="row-actions"><button class="btns" data-nzdo="draft" ${sl?'':'disabled'} data-tip="Save to your Slack drafts for ${esc(NZ_SEL)}">Save as draft</button><button class="btnp" data-nzdo="send" ${sl?'':'disabled'} data-confirm="Click again to send to ${esc(NZ_SEL)}" data-tip="Sends a Slack DM from your account">Send DM</button>${sl?'':'<span class="small" style="color:var(--p1)">Add a Slack ID in Setup first.</span>'}</div><div class="res" id="nzRes"></div>`;
+}
+function slackPreview(md){ return esc(md).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\n)\*(.+?)\*(?=\n|$)/g,'$1<b style="font-size:15px">$2</b>').replace(/_(Since last note:.+?)_/g,'<i>$1</i>').replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>'); }
+async function nzDo(name, mode){
+  const p=cfg().people[name]; if(!p||!p.slack) throw {message:'No Slack ID'};
+  const t=nzText(name);
+  for(const part of t.parts){ await call(SRV.sl, mode==='send'?'slack_send_message':'slack_send_message_draft', {channel_id:p.slack, message:part}); }
+  if(mode==='send' && DB){ await DB.doc('dm/'+keyId(name)).set({name, at:Date.now(), keys:t.keys}); }
+  await logAction(mode==='send'?'Team DM sent':'Team DM drafted', name, `${t.count} items, ${t.parts.length} message(s)`, true);
+}
+
+/* ============================ log & setup renders ============================ */
+async function renderLog(){
+  const ids=[...new Set(S.log.map(l=>l.by).filter(Boolean))]; let names={};
+  try{ if(USER && ids.length){ const ps=await USER.profiles(ids); for(const id of ids) names[id]=(ps[id]&&ps[id].name)||''; } }catch(e){}
+  $('#logTable').innerHTML = S.log.length?`<thead><tr><th>When</th><th>Who</th><th>Action</th><th>Item</th><th>Detail</th><th>Result</th></tr></thead><tbody>`+S.log.map(l=>`<tr><td class="small" style="white-space:nowrap">${esc(new Date(l.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:CONFIG.tz}))} ET</td><td class="small">${esc(names[l.by]||'Someone')}</td><td>${esc(l.action)}</td><td class="small nm">${esc(l.target)}</td><td class="small">${esc(l.detail||'')}</td><td class="small" style="color:${l.ok?'var(--green-ink)':'var(--p1)'}">${l.ok?'OK':esc(l.error||'Failed')}</td></tr>`).join('')+'</tbody>':`<tbody><tr><td class="empty">${DB?'No actions yet.':'Shared storage is not available in this view, so actions are not logged.'}</td></tr></tbody>`;
+}
+let SU=null; // working copy for setup
+function renderSetup(){
+  if(!SU) SU=JSON.parse(JSON.stringify(cfg()));
+  const names=SU.liaisons.map(l=>l.name); const opt=(v)=>`<option value="">—</option>`+names.map(n=>`<option${n===v?' selected':''}>${esc(n)}</option>`).join('');
+  $('#suL').innerHTML=`<thead><tr><th>Name</th><th data-tip="Active people are routed work; leave and departed people are covered by backups">Status</th><th data-tip="Shown on boards but never routed new work">Boards only</th><th data-tip="Salesforce User Id (for case assignment)">Salesforce Id</th><th data-tip="Asana user gid (for task assignment and @mentions)">Asana gid</th><th data-tip="Slack member ID (for DMs)">Slack ID</th><th></th></tr></thead><tbody>`+
+    SU.liaisons.map((l,i)=>{const p=SU.people[l.name]||{};return `<tr><td><b>${esc(l.name)}</b></td><td><select data-su="l.${i}.status"><option${l.status==='active'?' selected':''}>active</option><option${l.status==='leave'?' selected':''}>leave</option><option${l.status==='departed'?' selected':''}>departed</option></select></td><td><input type="checkbox" data-su="l.${i}.boardsOnly" ${l.boardsOnly?'checked':''} style="width:auto"></td><td><input data-su="p.${esc(l.name)}.sf" value="${esc(p.sf||'')}"></td><td><input data-su="p.${esc(l.name)}.asana" value="${esc(p.asana||'')}"></td><td><input data-su="p.${esc(l.name)}.slack" value="${esc(p.slack||'')}"></td><td><button class="ib" data-sudel="${i}" aria-label="Remove ${esc(l.name)}">✕</button></td></tr>`}).join('')+'</tbody>';
+  const whs=[...new Set([...Object.keys(SU.warehouses), ...S.sps.map(s=>s.warehouse).filter(w=>w&&w!=='—')])].sort();
+  $('#suW').innerHTML=`<thead><tr><th>Warehouse</th><th>Primary</th><th>Backup</th><th>Warehouse manager</th><th>Manager Slack ID</th><th>GM</th><th>GM Slack ID</th></tr></thead><tbody>`+
+    whs.map(w=>{const v=SU.warehouses[w]||{manager:{},gm:{}};return `<tr><td><b>${esc(w)}</b>${v.guess?'<span class="tag">starting guess</span>':''}</td><td><select data-su="w.${esc(w)}.primary">${opt(v.primary)}</select></td><td><select data-su="w.${esc(w)}.backup">${opt(v.backup)}</select></td><td><input data-su="w.${esc(w)}.manager.name" value="${esc((v.manager||{}).name||'')}"></td><td><input data-su="w.${esc(w)}.manager.slack" value="${esc((v.manager||{}).slack||'')}"></td><td><input data-su="w.${esc(w)}.gm.name" value="${esc((v.gm||{}).name||'')}"></td><td><input data-su="w.${esc(w)}.gm.slack" value="${esc((v.gm||{}).slack||'')}"></td></tr>`}).join('')+'</tbody>';
+  const lm=SU.roles.liaisonManager||{};
+  $('#suR').innerHTML=`<thead><tr><th>Role</th><th>Name</th><th>Slack ID</th></tr></thead><tbody><tr><td>Liaison Manager</td><td><input data-su="r.liaisonManager.name" value="${esc(lm.name||'')}"></td><td><input data-su="r.liaisonManager.slack" value="${esc(lm.slack||'')}"></td></tr></tbody>`;
+  const ao=Object.entries(SU.accountOverrides);
+  $('#suA').innerHTML=ao.length?`<thead><tr><th>Account</th><th>Always owned by</th><th></th></tr></thead><tbody>`+ao.map(([a,n])=>`<tr><td>${esc(a)}</td><td><select data-su="a.${esc(a)}">${opt(n)}</select></td><td><button class="ib" data-aodel="${esc(a)}" aria-label="Remove override">✕</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="empty">No overrides. Add one from Assign → “Keep this account with this person”.</td></tr></tbody>';
+  const sv=S.cfgMeta; $('#setupSaved').textContent = sv ? `Last saved ${new Date(sv.at).toLocaleString('en-US',{timeZone:CONFIG.tz})} ET` : 'Using defaults from the page';
+}
+function suSet(path, val){
+  const [kind,...rest]=path.split('.');
+  if(kind==='l'){ const [i,f]=rest; SU.liaisons[+i][f]=val; }
+  else if(kind==='p'){ const f=rest.pop(); const n=rest.join('.'); SU.people[n]=Object.assign({},SU.people[n]||{},{[f]:val.trim()}); }
+  else if(kind==='w'){ const f=rest.pop(); let sub=null; if(f==='name'||f==='slack'){ sub=rest.pop(); } const w=rest.join('.'); const cur=SU.warehouses[w]=Object.assign({manager:{},gm:{}},SU.warehouses[w]||{}); if(sub){ cur[sub]=Object.assign({},cur[sub]||{},{[f]:val.trim()}); } else cur[f]=val; cur.guess=false; }
+  else if(kind==='r'){ const [role,f]=rest; SU.roles[role]=Object.assign({},SU.roles[role]||{},{[f]:val.trim()}); }
+  else if(kind==='a'){ const a=rest.join('.'); if(val) SU.accountOverrides[a]=val; else delete SU.accountOverrides[a]; }
+}
+
+/* ============================ storage ============================ */
+async function logAction(action, target, detail, ok, error){
+  const rec={at:Date.now(), by:S.me||null, action, target:String(target).slice(0,200), detail:String(detail||'').slice(0,500), ok:!!ok, error:error?String(error).slice(0,300):null};
+  if(!DB){ S.log.unshift(rec); return; }
+  try{ await DB.collection('log').doc(`${rec.at}_${Math.random().toString(36).slice(2,8)}`).set(rec); }catch(e){ S.log.unshift(rec); }
+}
+async function addTrail(key, ev){
+  if(!DB) return; const id=keyId(key); const cur=S.trail.get(key); const events=((cur&&cur.events)||[]).concat([Object.assign({t:Date.now(), by:S.me||null}, ev)]).slice(-30);
+  S.trail.set(key,{key,events}); try{ await DB.doc('trail/'+id).set({key, events}); }catch(e){}
+}
+function startStorage(){
+  if(!DB){ setPill('storage','err','Shared storage is not available in this view'); return; }
+  setPill('storage','load');
+  const sub=(path, fn)=>{ try{ return DB.collection(path).onSnapshot(fn, e=>setPill('storage','err',String(e&&e.message||e))); }catch(e){ setPill('storage','err',String(e.message||e)); } };
+  try{ DB.doc('config/main').onSnapshot(s=>{ S.cfg = s.exists ? s.data().value||null : null; S.cfgMeta = s.exists ? {at:s.data().at} : null; if(!document.activeElement || !document.activeElement.closest('#v-setup')) SU=null; recompute(); setPill('storage','ok','Connected'); }, e=>setPill('storage','err',String(e&&e.message||e))); }catch(e){}
+  sub('assign', s=>{ S.assign=new Map(s.docs.map(d=>{const v=d.data();return [v.key,v];})); recompute(); });
+  sub('links', s=>{ S.links=new Map(s.docs.map(d=>{const v=d.data();return [v.caseNumber,v];})); recompute(); });
+  sub('trail', s=>{ S.trail=new Map(s.docs.map(d=>{const v=d.data();return [v.key,v];})); if(S.loadedAt) renderEscalations(); });
+  sub('dm', s=>{ S.dm=new Map(s.docs.map(d=>{const v=d.data();return [keyId(v.name),v];})); if(VIEW==='nudges') renderNudges(); });
+  try{ DB.collection('log').orderBy('at','desc').limit(300).onSnapshot(s=>{ S.log=s.docs.map(d=>d.data()); if(VIEW==='log') renderLog(); }, ()=>{}); }catch(e){}
+}
+
+/* ============================ load all ============================ */
+let LOADING=false;
+async function loadAll(){
+  if(LOADING) return; LOADING=true; $('#refresh').disabled=true; $('#refresh').textContent='Loading…';
+  const errs=[];
+  const run=async(src, server, fn)=>{ try{ await fn(); }catch(e){ const m=friendly(e,server); setPill(src,'err',m); errs.push(m); } };
+  await Promise.all([ run('projects',SRV.mb,loadSPs), run('salesforce',SRV.sf,loadCases), run('asana',SRV.as,loadNotifs) ]);
+  if(S.notifs.length) await run('projects',SRV.mb,loadNotifContext);
+  if(MCP && !(S.src.slack && S.src.slack.state==='err')) setPill('slack','ok','Checked when you send or draft a message');
+  S.loadedAt=new Date(); $('#updated').textContent='Updated '+S.loadedAt.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:CONFIG.tz})+' ET';
+  const ban=$('#banner'); if(errs.length){ ban.innerHTML='<b>Some data did not load.</b> '+errs.map(esc).join(' · '); ban.classList.add('show'); } else ban.classList.remove('show');
+  LOADING=false; $('#refresh').disabled=false; $('#refresh').textContent='Refresh';
+  recompute();
+}
+function recompute(){
+  derive();
+  const ls=cfg().liaisons.map(l=>l.name); fillSelect($('#fLiaison'), ls, 'All liaisons');
+  fillSelect($('#fWh'), [...new Set(S.sps.map(s=>s.warehouse).filter(w=>w&&w!=='—'))].sort(), 'All warehouses');
+  renderAll();
+}
+function renderAll(){ renderSummary(); renderQueue(); renderApprovals(); renderAsana(); renderEscalations(); renderCases(); renderWorkload(); if(VIEW==='nudges')renderNudges(); if(VIEW==='log')renderLog(); if(VIEW==='setup')renderSetup(); }
+
+/* ============================ routing ============================ */
+const VIEWS=['summary','queue','approvals','asana','escalations','cases','nudges','workload','log','setup']; let VIEW='summary';
+function route(){ const h=(location.hash||'').slice(1); VIEW=VIEWS.includes(h)?h:'summary';
+  for(const v of VIEWS) $('#v-'+v).classList.toggle('on', v===VIEW);
+  $$('#tabs a').forEach(a=>a.setAttribute('aria-current', a.getAttribute('href')==='#'+VIEW?'page':'false'));
+  if(VIEW==='nudges') renderNudges(); if(VIEW==='log') renderLog(); if(VIEW==='setup') renderSetup(); }
+window.addEventListener('hashchange', route);
+
+/* ============================ item lookup ============================ */
+function itemByKey(k){ return S.sps.find(x=>x.key===k) || S.notifs.find(x=>x.key===k) || S.cases.find(x=>x.key===k); }
+const itemName = it => it.t==='sp'?`${it.account} – ${it.number}`:it.t==='case'?`Case ${it.number} (${it.account})`:`${it.account} – ${it.spName||it.name}`;
+const itemAsana = it => it.t==='notif' ? it.gid : it.t==='sp' ? it.asanaGid : null;
+
+/* ============================ modal & confirm ============================ */
+function openModal(html){ $('#dlg').innerHTML=html; $('#modal').classList.add('show'); const f=$('#dlg input,#dlg select,#dlg textarea,#dlg button'); f&&f.focus(); }
+function closeModal(){ $('#modal').classList.remove('show'); $('#dlg').innerHTML=''; if(window.__demoDirty){ window.__demoDirty=false; loadAll(); } }
+$('#modal').addEventListener('click', e=>{ if(e.target.id==='modal') closeModal(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeModal(); hideMenu(); } });
+function armed(btn){ // two-click confirm
+  if(btn.dataset.armed==='1'){ btn.dataset.armed=''; btn.classList.remove('arm'); btn.textContent=btn.dataset.orig; return true; }
+  btn.dataset.orig=btn.textContent; btn.dataset.armed='1'; btn.classList.add('arm'); btn.textContent=btn.dataset.confirm||'Click again to confirm';
+  setTimeout(()=>{ if(btn.dataset.armed==='1'){ btn.dataset.armed=''; btn.classList.remove('arm'); btn.textContent=btn.dataset.orig; } }, 5000);
+  return false;
+}
+function resLine(ok, msg){ return `<div class="${ok?'ok':'bad'}">${ok?'✓':'✕'} ${esc(msg)}</div>`; }
+const liaisonOptions = (sel) => cfg().liaisons.filter(l=>l.status!=='departed').map(l=>`<option${l.name===sel?' selected':''}>${esc(l.name)}</option>`).join('');
+
+/* --- Assign --- */
+function openAssign(keys, preset){
+  const items=keys.map(itemByKey).filter(Boolean); if(!items.length) return;
+  const acct=items.length===1?items[0].account:null;
+  const others = acct ? [...S.sps,...S.notifs.filter(n=>!n.completed),...S.cases].filter(x=>x.account===acct && !keys.includes(x.key) && (!x.own||!x.own.name||x.own.via==='warehouse'||x.own.via==='routing')) : [];
+  openModal(`<h3 id="mTitle">Assign ${items.length>1?items.length+' items':'item'}</h3><ul>${items.map(i=>`<li>${esc(itemName(i))} <span class="muted">— ${esc(i.t==='case'?'changes the Salesforce case owner':i.t==='notif'?'changes the Asana assignee':'console owner (the Merchant App has no liaison field)')}</span></li>`).join('')}</ul>
+    <label for="asTo">Give to</label><select id="asTo" class="in">${liaisonOptions(preset||'')}</select>
+    ${others.length?`<label class="ck"><input type="checkbox" id="asOthers"> Also assign ${others.length} other unowned or inferred item(s) for ${esc(acct)}</label>`:''}
+    ${acct?`<label class="ck"><input type="checkbox" id="asKeep"> Keep ${esc(acct)} with this person (account override)</label>`:''}
+    <label class="ck"><input type="checkbox" id="asSlack"> Send them a Slack note</label><textarea id="asNote" rows="2" placeholder="Optional note"></textarea>
+    <div class="row-actions"><button class="btnp" id="asGo" data-confirm="Click again to assign">Assign</button><button class="btns" id="mClose">Cancel</button></div><div class="res" id="mRes"></div>`);
+  $('#asGo').onclick=async e=>{ if(!armed(e.target)) return; e.target.disabled=true;
+    const to=$('#asTo').value; const p=cfg().people[to]||{}; const all=[...items, ...($('#asOthers')&&$('#asOthers').checked?others:[])]; const out=[];
+    for(const it of all){
+      try{
+        if(it.t==='case'){ if(!p.sf) throw {message:`No Salesforce Id for ${to} in Setup`}; await call(SRV.sf,'updateSobjectRecord',{'sobject-name':'Case', id:it.id, body:{OwnerId:p.sf}}); }
+        else if(it.t==='notif'){ if(!p.asana) throw {message:`No Asana gid for ${to} in Setup`}; await call(SRV.as,'update_tasks',{tasks:[{task:it.gid, assignee:p.asana}]}); }
+        if(DB) await DB.doc('assign/'+keyId(it.key)).set({key:it.key, owner:to, by:S.me, at:Date.now()});
+        else S.assign.set(it.key,{key:it.key,owner:to});
+        out.push(resLine(true, itemName(it))); await logAction('Assign', itemName(it), `to ${to}`, true);
+      }catch(err){ const m=err.code?friendly(err, it.t==='case'?'Salesforce':'Asana'):(err.message||String(err)); out.push(resLine(false, `${itemName(it)}: ${m}`)); await logAction('Assign', itemName(it), `to ${to}`, false, m); }
+      $('#mRes').innerHTML=out.join('');
+    }
+    if($('#asKeep')&&$('#asKeep').checked&&acct){ const next=Object.assign({},cfg(),{}); next.accountOverrides=Object.assign({},next.accountOverrides,{[acct]:to}); await saveConfig(next); out.push(resLine(true,`${acct} now stays with ${to}`)); }
+    if($('#asSlack').checked){ try{ if(!p.slack) throw {message:'No Slack ID in Setup'}; await call(SRV.sl,'slack_send_message',{channel_id:p.slack, message:`${$('#asNote').value||'You have new SP work assigned in the Liaison Console:'}\n${all.map(i=>`• ${itemName(i)}${i.appUrl?` [App](${i.appUrl})`:''}`).join('\n')}`}); out.push(resLine(true,'Slack note sent')); await logAction('Slack note', to, `${all.length} item(s)`, true);}catch(err){ out.push(resLine(false,'Slack: '+(err.code?friendly(err,'Slack'):err.message))); } }
+    $('#mRes').innerHTML=out.join(''); S.sel.clear(); recompute(); };
+  $('#mClose').onclick=closeModal;
+}
+/* --- Nudge --- */
+function openNudge(keys){
+  const items=keys.map(itemByKey).filter(Boolean); if(!items.length) return;
+  const one=items[0]; const nx = one.t==='sp'&&one.triggers[0]?TRIG[one.triggers[0].code].next : one.t==='notif'?'Approve or send back in the Merchant App, then complete this task.':'Please post an update in the case today.';
+  const anyAsana=items.some(itemAsana);
+  openModal(`<h3 id="mTitle">Nudge ${items.length>1?items.length+' owners':'the owner'}</h3><ul>${items.map(i=>`<li>${esc(itemName(i))} → ${esc(i.own&&i.own.name||'no owner')}</li>`).join('')}</ul>
+    <label>Channel</label><label class="ck"><input type="radio" name="nch" value="asana" ${anyAsana?'checked':'disabled'}> Asana comment @mentioning the owner ${anyAsana?'':'<span class="muted">(no Asana task)</span>'}</label><label class="ck"><input type="radio" name="nch" value="slack" ${anyAsana?'':'checked'}> Slack DM to the owner</label>
+    <label for="nzMsg">Message</label><textarea id="nzMsg" rows="3">${esc(items.length>1?'Quick nudge on the items below.':nx)}</textarea>
+    <div class="row-actions"><button class="btnp" id="nGo" data-confirm="Click again to send">Send nudge</button><button class="btns" id="mClose">Cancel</button></div><div class="res" id="mRes"></div>`);
+  $('#nGo').onclick=async e=>{ if(!armed(e.target)) return; e.target.disabled=true; const ch=($('input[name=nch]:checked')||{}).value; const msg=$('#nzMsg').value; const out=[];
+    const bySlack=new Map();
+    for(const it of items){ const o=it.own&&it.own.name; const p=cfg().people[o]||{};
+      try{
+        if(ch==='asana' && itemAsana(it)){ const mention=p.asana?`<a data-asana-gid="${esc(p.asana)}"/> `:''; await call(SRV.as,'add_comment',{task_id:itemAsana(it), html_text:`<body>${mention}${esc(msg)}</body>`}); out.push(resLine(true,`Asana comment on ${itemName(it)}`)); await addTrail(it.key,{kind:'nudge',ch:'asana',to:o}); await logAction('Nudge (Asana)', itemName(it), msg, true); }
+        else { if(!p.slack) throw {message:`No Slack ID for ${o||'the owner'}`}; if(!bySlack.has(p.slack)) bySlack.set(p.slack,{name:o,items:[]}); bySlack.get(p.slack).items.push(it); }
+      }catch(err){ const m=err.code?friendly(err,'Asana'):err.message; out.push(resLine(false,`${itemName(it)}: ${m}`)); await logAction('Nudge', itemName(it), msg, false, m); }
+      $('#mRes').innerHTML=out.join('');
+    }
+    for(const [sl,g] of bySlack){ try{ await call(SRV.sl,'slack_send_message',{channel_id:sl, message:`${msg}\n${g.items.map(i=>`• ${itemName(i)}${i.appUrl?` [App](${i.appUrl})`:''}${i.url?` [Link](${i.url})`:''}`).join('\n')}`}); for(const i of g.items){ await addTrail(i.key,{kind:'nudge',ch:'slack',to:g.name}); } out.push(resLine(true,`Slack DM to ${g.name}`)); await logAction('Nudge (Slack)', g.name, `${g.items.length} item(s)`, true);}catch(err){ const m=err.code?friendly(err,'Slack'):err.message; out.push(resLine(false,`Slack to ${g.name}: ${m}`)); await logAction('Nudge (Slack)', g.name, msg, false, m);} }
+    $('#mRes').innerHTML=out.join(''); };
+  $('#mClose').onclick=closeModal;
+}
+/* --- Escalate --- */
+function openEscalate(keys){
+  const items=keys.map(itemByKey).filter(Boolean); if(!items.length) return;
+  const e0=escStep(items[0]); const step=e0.step; const rp=rolePerson(step, items[0]);
+  openModal(`<h3 id="mTitle">Escalate</h3><ul>${items.map(i=>{const e=escStep(i);return `<li>${esc(itemName(i))} — ${e.late} BD late, last escalated to ${e.prior>=0?esc(STEPS[e.prior]):'nobody'}</li>`}).join('')}</ul>
+    <label for="esStep">Send to (suggested: ${esc(STEPS[step])})</label><select id="esStep" class="in">${STEPS.map((s,i)=>`<option value="${i}" ${i===step?'selected':''}>${esc(s)} — ${esc(rolePerson(i,items[0]).name||'not set')}</option>`).join('')}</select>
+    <label for="esSlack">Slack member ID</label><input id="esSlack" class="in" value="${esc(rp.slack||'')}" placeholder="U0…">
+    <label for="esMsg">Message</label><textarea id="esMsg" rows="5">${esc(`Escalating ${items.length>1?items.length+' SP items':'an SP item'} that ${items.length>1?'are':'is'} behind:\n`+items.map(i=>`• ${itemName(i)} — ${escStep(i).late} BD late (owner: ${i.own&&i.own.name||'none'})${i.appUrl?' '+i.appUrl:''}`).join('\n')+`\nCan you help unblock this today?`)}</textarea>
+    ${items.some(itemAsana)?`<label class="ck"><input type="checkbox" id="esAsana" checked> Also comment on the Asana task(s)</label>`:''}
+    <div class="row-actions"><button class="btns" id="esDraft">Save Slack draft</button><button class="btnp" id="esGo" data-confirm="Click again to send">Send escalation</button><button class="btns" id="mClose">Cancel</button></div><div class="res" id="mRes"></div>`);
+  $('#esStep').onchange=()=>{ $('#esSlack').value=rolePerson(+$('#esStep').value, items[0]).slack||''; };
+  const doIt=async(mode, btn)=>{ const s=+$('#esStep').value, sl=$('#esSlack').value.trim(), msg=$('#esMsg').value; const out=[];
+    try{ if(!/^[UW][A-Z0-9]{6,}$/.test(sl)) throw {message:'Enter a Slack member ID (starts with U) or add it in Setup'};
+      await call(SRV.sl, mode==='send'?'slack_send_message':'slack_send_message_draft', {channel_id:sl, message:msg});
+      out.push(resLine(true, mode==='send'?`Sent to ${STEPS[s]}`:'Saved as a Slack draft'));
+      if(mode==='send') for(const it of items) await addTrail(it.key,{kind:'escalate',step:s,to:rolePerson(s,it).name});
+      await logAction(mode==='send'?'Escalate':'Escalation drafted', items.map(itemName).join('; '), `${STEPS[s]}`, true);
+    }catch(err){ const m=err.code?friendly(err,'Slack'):err.message; out.push(resLine(false,m)); await logAction('Escalate', items.map(itemName).join('; '), STEPS[s], false, m); }
+    if(mode==='send' && $('#esAsana') && $('#esAsana').checked){ for(const it of items){ const g=itemAsana(it); if(!g) continue; try{ await call(SRV.as,'add_comment',{task_id:g, text:`Escalated to ${STEPS[s]}${rolePerson(s,it).name?` (${rolePerson(s,it).name})`:''}: ${escStep(it).late} business days late.`}); out.push(resLine(true,`Asana comment on ${itemName(it)}`)); }catch(err){ out.push(resLine(false,`Asana: ${friendly(err,'Asana')}`)); } } }
+    $('#mRes').innerHTML=out.join(''); btn.disabled=false; };
+  $('#esDraft').onclick=e=>doIt('draft',e.target);
+  $('#esGo').onclick=e=>{ if(!armed(e.target)) return; e.target.disabled=true; doIt('send',e.target); };
+  $('#mClose').onclick=closeModal;
+}
+/* --- Resolve --- */
+function openResolve(keys){
+  const items=keys.map(itemByKey).filter(Boolean); if(!items.length) return;
+  const plan=items.map(it=>{ if(it.t==='case') return {it, what:'Set the Salesforce case to Resolved'}; const g=itemAsana(it); if(!g) return {it, what:'Nothing to resolve here — the Merchant App project is closed in the app', skip:true};
+    const sib=(it.siblings||[]).map(s=>s.gid); return {it, g, sib, what:`Comment and complete the Asana task${sib.length?` + ${sib.length} duplicate(s)`:''}`}; });
+  openModal(`<h3 id="mTitle">Resolve</h3><ul>${plan.map(p=>`<li>${esc(itemName(p.it))} — ${esc(p.what)}</li>`).join('')}</ul>
+    <label for="rsMsg">Closing comment</label><textarea id="rsMsg" rows="2">${esc(items[0].t==='notif'&&items[0].rec&&items[0].rec.startsWith('Close')?`Closing: ${items[0].rec.replace('Close: ','')}.`:'Resolved from the Liaison Console.')}</textarea>
+    <div class="row-actions"><button class="btnp" id="rsGo" data-confirm="Click again to resolve">Resolve</button><button class="btns" id="mClose">Cancel</button></div><div class="res" id="mRes"></div>`);
+  $('#rsGo').onclick=async e=>{ if(!armed(e.target)) return; e.target.disabled=true; const msg=$('#rsMsg').value; const out=[];
+    for(const p of plan){ if(p.skip){ out.push(resLine(false,`${itemName(p.it)}: skipped`)); continue; }
+      try{
+        if(p.it.t==='case'){ await call(SRV.sf,'updateSobjectRecord',{'sobject-name':'Case', id:p.it.id, body:{Status:'Resolved'}}); }
+        else { for(const g of [p.g,...p.sib]){ await call(SRV.as,'add_comment',{task_id:g, text:msg}); } await call(SRV.as,'update_tasks',{tasks:[p.g,...p.sib].map(g=>({task:g, completed:true}))}); }
+        out.push(resLine(true,itemName(p.it))); await addTrail(p.it.key,{kind:'resolve'}); await logAction('Resolve', itemName(p.it), msg, true);
+      }catch(err){ const m=friendly(err, p.it.t==='case'?'Salesforce':'Asana'); out.push(resLine(false,`${itemName(p.it)}: ${m}`)); await logAction('Resolve', itemName(p.it), msg, false, m); }
+      $('#mRes').innerHTML=out.join('');
+    } S.sel.clear(); };
+  $('#mClose').onclick=closeModal;
+}
+/* --- Link case --- */
+function openLink(key){
+  const it=itemByKey(key); if(!it) return; const isCase=it.t==='case';
+  openModal(`<h3 id="mTitle">Link a case</h3><p class="small muted">${isCase?`Link case ${esc(it.number)} to an open SP.`:`Link an open Salesforce case to ${esc(itemName(it))}.`}</p>
+    ${isCase?`<label for="lkSp">SP number</label><input id="lkSp" class="in" list="lkList" placeholder="Start typing an SP number"><datalist id="lkList">${S.sps.filter(s=>s.account===it.account).map(s=>`<option value="${esc(s.number)}">`).join('')}</datalist>`:`<label for="lkCase">Case number</label><input id="lkCase" class="in" placeholder="e.g. 00958123" inputmode="numeric">`}
+    <label class="ck"><input type="checkbox" id="lkWrite"> Also write the SP-app link into the case's Asana field</label>
+    <div class="row-actions"><button class="btnp" id="lkGo" data-confirm="Click again to link">Link</button><button class="btns" id="mClose">Cancel</button></div><div class="res" id="mRes"></div>`);
+  $('#lkGo').onclick=async e=>{ if(!armed(e.target)) return; const out=[];
+    try{
+      let sp=isCase?S.sps.find(s=>norm(s.number)===norm($('#lkSp').value)):it; if(!sp) throw {message:'No open SP with that number'};
+      let cs=isCase?it:null;
+      if(!cs){ const num=$('#lkCase').value.trim().replace(/\D/g,'').padStart(8,'0'); if(!num) throw {message:'Enter a case number'}; cs=S.cases.find(c=>c.number===num);
+        if(!cs){ const p=await call(SRV.sf,'soqlQuery',{q:`SELECT Id, CaseNumber, Asana__c FROM Case WHERE CaseNumber = '${num}' LIMIT 1`}); const r=p&&p.records&&p.records[0]; if(!r) throw {message:'Case not found in Salesforce'}; cs={id:r.Id, number:r.CaseNumber, asanaField:r.Asana__c||''}; } }
+      if(DB) await DB.doc('links/'+keyId(cs.number)).set({caseNumber:cs.number, spKey:sp.key, by:S.me, at:Date.now()}); else S.links.set(cs.number,{caseNumber:cs.number, spKey:sp.key});
+      out.push(resLine(true,`Case ${cs.number} ↔ ${sp.number}`)); await logAction('Link case', `${cs.number} ↔ ${sp.number}`, '', true);
+      if($('#lkWrite').checked){ if(!sp.appUrl) throw {message:'This SP has no Merchant App link to write'}; const val=[cs.asanaField,sp.appUrl].filter(Boolean).join('\n'); await call(SRV.sf,'updateSobjectRecord',{'sobject-name':'Case', id:cs.id, body:{Asana__c:val}}); out.push(resLine(true,'SP link written to the case')); await logAction('Write Asana__c', cs.number, sp.appUrl, true); }
+    }catch(err){ const m=err.code?friendly(err,'Salesforce'):err.message; out.push(resLine(false,m)); }
+    $('#mRes').innerHTML=out.join(''); recompute(); };
+  $('#mClose').onclick=closeModal;
+}
+async function saveConfig(next){
+  const value={liaisons:next.liaisons, people:next.people, warehouses:next.warehouses, roles:next.roles, accountOverrides:next.accountOverrides};
+  if(!DB){ S.cfg=value; recompute(); return; }
+  await DB.doc('config/main').set({value, at:Date.now(), by:S.me}); await logAction('Setup saved','Setup','',true);
+}
+
+/* ============================ row menu ============================ */
+function showMenu(btn, key){
+  const it=itemByKey(key); if(!it) return; const m=$('#menu');
+  const opts=[['assign','Assign…'],['nudge','Nudge…'],['escalate','Escalate…'],['resolve','Resolve…'],['link','Link a case…']];
+  m.innerHTML=opts.map(([a,l])=>`<button role="menuitem" data-act="${a}" data-k="${esc(key)}">${esc(l)}</button>`).join('')+`<div class="small muted" style="padding:6px 12px;max-width:260px">${trailText(key)}</div>`;
+  const r=btn.getBoundingClientRect(); m.style.display='block'; const w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px'; m.style.top=(r.bottom+h+8>innerHeight?Math.max(8,r.top-h-4):r.bottom+4)+'px'; $('button',m).focus();
+}
+function trailText(key){ const t=S.trail.get(key); if(!t||!t.events||!t.events.length) return 'No nudges or escalations yet.'; return 'History: '+t.events.slice(-4).map(e=>`${e.kind}${e.step!=null?' → '+STEPS[e.step]:e.ch?' ('+e.ch+')':''} ${new Date(e.t).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`).map(esc).join(' · '); }
+function hideMenu(){ $('#menu').style.display='none'; }
+function act(a, keys, extra){ hideMenu(); if(a==='assign') openAssign(keys, extra); if(a==='nudge') openNudge(keys); if(a==='escalate') openEscalate(keys); if(a==='resolve') openResolve(keys); if(a==='link') openLink(keys[0]); }
+
+/* ============================ previews & tooltips ============================ */
+const PV=new Map();
+async function preview(el){
+  const pv=$('#pv'); const kind=el.dataset.pv; let html='';
+  const place=()=>{ const r=el.getBoundingClientRect(); pv.style.display='block'; pv.style.left=Math.max(8,Math.min(innerWidth-pv.offsetWidth-8,r.left))+'px'; pv.style.top=(r.bottom+pv.offsetHeight+8>innerHeight?Math.max(8,r.top-pv.offsetHeight-6):r.bottom+6)+'px'; };
+  if(kind==='app'){ const s=itemByKey(el.dataset.k); if(!s) return; const st=s.stages; const rows=[['Created',st.created],['Submitted',st.submitted],['Reviewed',st.reviewed],['Order submitted',st.order_submitted],['Picking',st.picking],['Work started',st.work],['Receiving',st.receiving],['Completed',st.completion]].filter(r=>r[1]);
+    html=`<b>${esc(s.number)}</b><div class="muted">${esc(s.status)} · created by ${esc(s.createdBy||'—')}${s.merchant?' (merchant)':''}</div><div style="margin-top:6px">${rows.map(r=>`${esc(r[0])}: ${esc(new Date(r[1]).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:CONFIG.tz}))}`).join('<br>')}</div>`; pv.innerHTML=html; place(); return; }
+  const ck=kind+':'+(el.dataset.gid||el.dataset.id); if(!el.dataset.gid&&!el.dataset.id) return;
+  pv.innerHTML='<span class="muted">Loading latest activity…</span>'; place();
+  try{
+    if(!PV.has(ck)){
+      if(kind==='asana'){ const p=await call(SRV.as,'get_task_stories',{task_id:el.dataset.gid, limit:3, sort_ascending:false, resource_subtype:'comment_added', opt_fields:'created_at,created_by.name,text'}); const st=Array.isArray(p)?p:(p&&p.data)||[]; const s=st[0];
+        PV.set(ck, s?`<b>Latest comment</b> · ${esc(ago(s.created_at))}<div class="muted">${esc(s.created_by&&s.created_by.name||'')}</div><div style="margin-top:4px">${esc(String(s.text||'').replace(/https:\/\/app\.asana\.com\/\S+/g,'@…').slice(0,280))}</div>`:'<span class="muted">No comments yet.</span>'); }
+      else { const p=await call(SRV.sf,'soqlQuery',{q:`SELECT CreatedDate, Incoming, FromAddress, Subject, TextBody FROM EmailMessage WHERE ParentId = '${String(el.dataset.id).replace(/[^A-Za-z0-9]/g,'')}' ORDER BY CreatedDate DESC LIMIT 1`}); const r=p&&p.records&&p.records[0];
+        PV.set(ck, r?`<b>Latest email</b> · ${esc(ago(r.CreatedDate))} · ${r.Incoming?'from customer':'from our team'}<div class="muted">${esc(r.Subject||'')}</div><div style="margin-top:4px">${esc(String(r.TextBody||'').split(/\n\s*On .+wrote:|\n-{2,}/)[0].replace(/\s+/g,' ').slice(0,280))}</div>`:'<span class="muted">No emails on this case.</span>'); }
+    }
+    pv.innerHTML=PV.get(ck); place();
+  }catch(e){ pv.innerHTML=`<span style="color:var(--p1)">${esc(friendly(e, kind==='asana'?'Asana':'Salesforce'))}</span>`; place(); }
+}
+let pvT=null;
+document.addEventListener('mouseover', e=>{
+  const t=e.target.closest('[data-tip]'); const tip=$('#tip');
+  if(t){ tip.textContent=t.dataset.tip; tip.style.display='block'; const r=t.getBoundingClientRect(); tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,r.left))+'px'; tip.style.top=(r.bottom+tip.offsetHeight+8>innerHeight?r.top-tip.offsetHeight-6:r.bottom+6)+'px'; } else tip.style.display='none';
+  const p=e.target.closest('[data-pv]'); clearTimeout(pvT); if(p){ pvT=setTimeout(()=>preview(p),350); } else if(!e.target.closest('#pv')) $('#pv').style.display='none';
+});
+document.addEventListener('focusin', e=>{ const t=e.target.closest('[data-tip]'); const tip=$('#tip'); if(t){ tip.textContent=t.dataset.tip; tip.style.display='block'; const r=t.getBoundingClientRect(); tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,r.left))+'px'; tip.style.top=(r.bottom+6)+'px'; } });
+document.addEventListener('focusout', ()=>{ $('#tip').style.display='none'; });
+
+/* ============================ events ============================ */
+let lastTyping=0;
+document.addEventListener('input', e=>{ lastTyping=Date.now();
+  if(e.target.matches('#fQ')){ saveFilters(); clearTimeout(document._q); document._q=setTimeout(renderAll,250); }
+  if(e.target.matches('#nzOpen') && VIEW==='nudges') renderNudges();
+  if(e.target.matches('[data-su]') && e.target.tagName==='INPUT' && e.target.type!=='checkbox') suSet(e.target.dataset.su, e.target.value);
+});
+document.addEventListener('change', e=>{ const t=e.target;
+  if(t.matches('#fLiaison,#fWh,#fSrc,#auto')){ saveFilters(); if(t.id==='auto') scheduleAuto(); else renderAll(); }
+  if(t.closest('#qFilters')){ renderQueue(); }
+  if(t.matches('[data-sel]')){ t.checked?S.sel.add(t.dataset.sel):S.sel.delete(t.dataset.sel); t.closest('tr').classList.toggle('sel',t.checked); renderBulk(); }
+  if(t.matches('#qAll')){ $$('[data-sel]').forEach(c=>{ c.checked=t.checked; t.checked?S.sel.add(c.dataset.sel):S.sel.delete(c.dataset.sel); c.closest('tr').classList.toggle('sel',t.checked); }); renderBulk(); }
+  if(t.matches('#nzToggles input')){ NZ_T[t.dataset.t]=t.checked; renderNudges(); }
+  if(t.matches('[data-su]')){ suSet(t.dataset.su, t.type==='checkbox'?t.checked:t.value); }
+});
+document.addEventListener('click', e=>{ const t=e.target.closest('button,a,[data-trig]'); if(!t) { if(!e.target.closest('#menu')) hideMenu(); return; }
+  if(t.matches('[data-menu]')){ e.stopPropagation(); showMenu(t, t.dataset.menu); return; }
+  if(!t.closest('#menu')) hideMenu();
+  if(t.matches('[data-act]')){ act(t.dataset.act, [t.dataset.k], t.dataset.to); return; }
+  if(t.matches('[data-bulk]')){ const a=t.dataset.bulk; if(a==='clear'){ S.sel.clear(); renderQueue(); return; } act(a,[...S.sel]); return; }
+  if(t.matches('[data-go]')){ const f=t.dataset.f; if(t.dataset.go==='queue'){ $('#qPri').value=f==='P1'||f==='P2'?f:''; Q.trig=f.startsWith('trig:')?f.slice(5):''; Q.gap=''; } if(t.dataset.go==='cases'){ C_F=f||'all'; } location.hash=t.dataset.go; renderAll(); return; }
+  if(t.matches('[data-gap]')){ const g=t.dataset.gap; if(g==='unassigned'){ A_REC='needs'; location.hash='approvals'; } else { Q.gap=g; Q.trig=''; $('#qPri').value=''; location.hash='queue'; } renderAll(); return; }
+  if(t.matches('[data-trig]')){ Q.trig=t.dataset.trig; Q.gap=''; location.hash='queue'; renderQueue(); return; }
+  if(t.matches('[data-qt]')){ Q.trig=t.dataset.qt; renderQueue(); return; }
+  if(t.matches('[data-cleargap]')){ Q.gap=''; renderQueue(); return; }
+  if(t.matches('[data-ar]')){ A_REC=t.dataset.ar; renderApprovals(); return; }
+  if(t.matches('[data-cf]')){ C_F=t.dataset.cf; renderCases(); return; }
+  if(t.matches('[data-fl]')){ $('#fLiaison').value=t.dataset.fl; saveFilters(); renderAll(); return; }
+  if(t.matches('[data-fw]')){ $('#fWh').value=t.dataset.fw; saveFilters(); renderAll(); return; }
+  if(t.matches('[data-nz]')){ NZ_SEL=t.dataset.nz; renderNudges(); return; }
+  if(t.matches('[data-nzdo]')){ const mode=t.dataset.nzdo; if(mode==='send' && !armed(t)) return; t.disabled=true; nzDo(NZ_SEL, mode).then(()=>{ $('#nzRes').innerHTML=resLine(true, mode==='send'?`Sent to ${NZ_SEL}`:`Draft saved in your Slack for ${NZ_SEL}`); }).catch(err=>{ const m=err.code?friendly(err,'Slack'):err.message; $('#nzRes').innerHTML=resLine(false,m); logAction(mode==='send'?'Team DM sent':'Team DM drafted', NZ_SEL, '', false, m); }).finally(()=>{ t.disabled=false; }); return; }
+  if(t.matches('.pill')){ const s=S.src[t.dataset.src]; toast(s&&s.msg ? `${t.textContent.trim()}: ${s.msg}` : `${t.textContent.trim()}: not loaded yet`); return; }
+  if(t.matches('[data-sudel]')){ SU.liaisons.splice(+t.dataset.sudel,1); renderSetup(); return; }
+  if(t.matches('[data-aodel]')){ delete SU.accountOverrides[t.dataset.aodel]; renderSetup(); return; }
+});
+$('#refresh').onclick=()=>loadAll();
+/* ---- demo-only UI ---- */
+function updateOutbox(){ $('#obN').textContent = window.DEMO.outbox().length; }
+window.addEventListener('demo-slack', e=>{ updateOutbox(); toast(e.detail.draft ? 'Demo: saved as a draft in the local outbox (not sent).' : 'Demo: message recorded in the local outbox (not sent).'); });
+$('#demoReset').onclick=e=>{ if(!armed(e.target)) return; window.DEMO.reset(); };
+$('#demoOutbox').onclick=()=>{ const ob=window.DEMO.outbox(); const who=id=>{ const p=Object.entries(cfg().people).find(([,v])=>v.slack===id); if(p) return p[0]; for(const w of Object.values(cfg().warehouses)){ if(w.manager&&w.manager.slack===id) return w.manager.name; if(w.gm&&w.gm.slack===id) return w.gm.name; } return id; };
+  openModal(`<h3 id="mTitle">Demo outbox</h3><p class="small muted">Messages the console would have sent or drafted in Slack. Nothing left this browser.</p>${ob.length?ob.map(m=>`<div class="part">${m.draft?'Draft':'Sent'} to ${esc(who(m.to))} · ${esc(new Date(m.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</div><div class="slack">${slackPreview(m.text)}</div>`).join(''):'<div class="empty">Nothing yet — try Team nudges or Escalate.</div>'}<div class="row-actions"><button class="btns" id="mClose">Close</button></div>`); $('#mClose').onclick=closeModal; };
+document.addEventListener('click', e=>{ const a=e.target.closest('a[href*=".example.com"]'); if(!a) return; e.preventDefault(); e.stopPropagation(); const f=window.DEMO.find(a.href);
+  openModal(`<h3 id="mTitle">${esc(f.title)}</h3><div class="small muted" style="margin-bottom:8px">${esc(f.kind)} · in the live console this link opens the source system</div>${f.lines.map(l=>`<div>${esc(l)}</div>`).join('')}<div class="row-actions"><button class="btns" id="mClose">Close</button></div>`); $('#mClose').onclick=closeModal; }, true);
+$('#suAdd').onclick=()=>{ const n=$('#suNewName').value.trim(); if(!n) return; if(!SU.liaisons.some(l=>l.name===n)) SU.liaisons.push({name:n,status:'active',boardsOnly:false}); $('#suNewName').value=''; renderSetup(); };
+$('#suSave').onclick=async e=>{ if(!armed(e.target)) return; try{ await saveConfig(SU); toast('Setup saved for everyone'); SU=null; }catch(err){ toast('Could not save: '+(err.message||err)); } };
+$('#suReset').onclick=()=>{ SU=null; renderSetup(); };
+async function bulkNz(mode){
+  const names=cfg().liaisons.filter(l=>l.status==='active'&&cfg().people[l.name]&&cfg().people[l.name].slack).map(l=>l.name).filter(n=>nzText(n).count>0);
+  openModal(`<h3 id="mTitle">${mode==='send'?'Send':'Draft'} ${names.length} team DMs</h3><ul>${names.map(n=>`<li>${esc(n)} — ${nzText(n).count} item(s)</li>`).join('')}</ul><p class="small muted">Liaisons with nothing to act on, or no Slack ID, are skipped.</p><div class="row-actions"><button class="btnp" id="bzGo" data-confirm="Click again to ${mode}">${mode==='send'?'Send all':'Draft all'}</button><button class="btns" id="mClose">Cancel</button></div><div class="res" id="mRes"></div>`);
+  $('#mClose').onclick=closeModal;
+  $('#bzGo').onclick=async ev=>{ if(!armed(ev.target)) return; ev.target.disabled=true; const out=[]; for(const n of names){ try{ await nzDo(n,mode); out.push(resLine(true,n)); }catch(err){ const m=err.code?friendly(err,'Slack'):err.message; out.push(resLine(false,`${n}: ${m}`)); await logAction('Team DM', n, '', false, m); } $('#mRes').innerHTML=out.join(''); } };
+}
+$('#nzSendAll').onclick=()=>bulkNz('send'); $('#nzDraftAll').onclick=()=>bulkNz('draft');
+
+/* ============================ auto-refresh ============================ */
+let autoT=null, nextAt=0;
+function scheduleAuto(){ clearInterval(autoT); const m=+$('#auto').value; if(!m){ nextAt=0; return; } nextAt=Date.now()+m*60000;
+  autoT=setInterval(()=>{ if(Date.now()<nextAt) return; const busy=$('#modal').classList.contains('show') || S.sel.size>0 || Date.now()-lastTyping<20000; if(busy){ $('#updated').textContent='Auto-refresh paused'; return; } nextAt=Date.now()+m*60000; loadAll(); }, 15000); }
+
+/* ============================ boot ============================ */
+loadFilters(); recompute(); route();
+(async()=>{
+  MCP = window.DEMO.mcp; DB = window.DEMO.db; USER = window.DEMO.user; S.me = 'demo-user';
+  startStorage();
+  await loadAll(); scheduleAuto(); updateOutbox();
+})();
+}
+</script>
+</body>
+</html>
